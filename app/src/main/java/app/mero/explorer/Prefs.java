@@ -46,6 +46,80 @@ public final class Prefs {
         p(context).edit().putInt("night", mode).apply();
     }
 
+    /** Bookmarks: absolute folder paths, newest first. */
+    public static java.util.List<String> bookmarks(Context context) {
+        String raw = p(context).getString("bookmarks", "");
+        java.util.List<String> out = new java.util.ArrayList<>();
+        if (raw != null && !raw.isEmpty()) {
+            for (String line : raw.split("\n")) {
+                if (!line.trim().isEmpty()) {
+                    out.add(line);
+                }
+            }
+        }
+        return out;
+    }
+
+    public static void addBookmark(Context context, String path) {
+        java.util.List<String> current = bookmarks(context);
+        current.remove(path);
+        current.add(0, path);
+        StringBuilder builder = new StringBuilder();
+        for (String item : current) {
+            if (builder.length() > 0) {
+                builder.append('\n');
+            }
+            builder.append(item);
+        }
+        p(context).edit().putString("bookmarks", builder.toString()).apply();
+    }
+
+    public static void removeBookmark(Context context, String path) {
+        java.util.List<String> current = bookmarks(context);
+        current.remove(path);
+        StringBuilder builder = new StringBuilder();
+        for (String item : current) {
+            if (builder.length() > 0) {
+                builder.append('\n');
+            }
+            builder.append(item);
+        }
+        p(context).edit().putString("bookmarks", builder.toString()).apply();
+    }
+
+    /** Recently opened files: path then a tab then the time, newest first. */
+    public static java.util.List<String> recentPaths(Context context) {
+        String raw = p(context).getString("recent", "");
+        java.util.List<String> out = new java.util.ArrayList<>();
+        if (raw != null && !raw.isEmpty()) {
+            for (String line : raw.split("\n")) {
+                int tab = line.indexOf('\t');
+                String path = tab > 0 ? line.substring(0, tab) : line;
+                if (!path.trim().isEmpty()) {
+                    out.add(path);
+                }
+            }
+        }
+        return out;
+    }
+
+    public static void addRecent(Context context, String path) {
+        java.util.List<String> current = recentPaths(context);
+        current.remove(path);
+        current.add(0, path);
+        while (current.size() > 30) {
+            current.remove(current.size() - 1);
+        }
+        StringBuilder builder = new StringBuilder();
+        for (String item : current) {
+            if (builder.length() > 0) {
+                builder.append('\n');
+            }
+            builder.append(item).append('\t').append(System.currentTimeMillis());
+        }
+        p(context).edit().putString("recent", builder.toString()).apply();
+    }
+
     public static boolean showHidden(Context context) {
         return p(context).getBoolean("hidden", false);
     }

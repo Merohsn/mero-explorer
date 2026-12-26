@@ -81,6 +81,57 @@ public final class Palette {
         return (0.299f * Color.red(color) + 0.587f * Color.green(color) + 0.114f * Color.blue(color)) / 255f;
     }
 
+    // Material 3 roles, all derived from his chosen accent rather than from the wallpaper.
+    public static int primary(Context c) {
+        return accent(c);
+    }
+
+    public static int onPrimary(Context c) {
+        return onAccent(c);
+    }
+
+    public static int primaryContainer(Context c) {
+        return blend(accent(c), background(c), isDark(c) ? 0.34f : 0.20f);
+    }
+
+    public static int onPrimaryContainer(Context c) {
+        return text(c);
+    }
+
+    public static int surfaceLow(Context c) {
+        return blend(accent(c), background(c), isDark(c) ? 0.07f : 0.045f);
+    }
+
+    public static int surfaceHigh(Context c) {
+        return blend(accent(c), background(c), isDark(c) ? 0.15f : 0.09f);
+    }
+
+    public static int surfaceHighest(Context c) {
+        return blend(accent(c), background(c), isDark(c) ? 0.24f : 0.14f);
+    }
+
+    public static int outline(Context c) {
+        return blend(accent(c), text(c), 0.42f);
+    }
+
+    public static int track(Context c) {
+        return blend(accent(c), background(c), isDark(c) ? 0.26f : 0.15f);
+    }
+
+    /** One fixed colour per home-screen category, as in the screenshots he sent. */
+    public static final int[] CATEGORY = {
+            0xFF2E9E5B, // images, green
+            0xFFE53935, // videos, red
+            0xFF8E24AA, // audio, purple
+            0xFF00A3A3, // archives, teal
+            0xFF1E6FD9, // documents, blue
+            0xFF5E5CE6, // user apps, indigo
+            0xFF2E9E5B, // apks, green
+            0xFF00897B, // recent, deep teal
+            0xFF5E5CE6, // clean, indigo
+            0xFFE64A19  // recycle bin, deep orange
+    };
+
     public static GradientDrawable rounded(Context c, int color, float radiusDp) {
         GradientDrawable d = new GradientDrawable();
         d.setShape(GradientDrawable.RECTANGLE);

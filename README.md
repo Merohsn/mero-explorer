@@ -6,11 +6,16 @@ This is the first milestone: a working file browser, not a feature list.
 
 ## What it does
 
+- Home screen: internal storage and memory meters with their real numbers, ten working category
+  tiles, bookmarks, and recently opened files
 - Storage roots (internal storage, SD card) and browsing of any folder
 - Opens files with whichever app handles the type, through its own read-only content provider
-- Copy, move, delete, rename, new folder
+- Copy, cut, move, delete (into a real recycle bin), rename, new folder
+- Row menu on every file and folder: Open, Copy, Cut, Move, Rename, Delete, Zip, Unzip, Bookmark
 - Search by name from the current folder down
 - Zip a selection, unzip an archive (with a guard against entries that would escape the folder)
+- Categories: Images, Videos, Audio, Archives, Documents, User Apps, APKs, Recent, Clean (empty
+  folders), Recycle Bin. The seven tiles that need a server or a cloud account are not shipped.
 
 ## Standing requirements of the app's owner, built in
 

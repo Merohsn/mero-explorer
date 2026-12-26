@@ -1,9 +1,11 @@
 package app.mero.explorer;
 
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
+import android.content.Intent;
 import android.graphics.Color;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -19,6 +21,8 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 
+import java.io.File;
+
 /** Small view helpers: the bottom bar chips, the tinted surfaces, the insets. */
 public final class Ui {
 
@@ -27,6 +31,31 @@ public final class Ui {
 
     public static void toast(Context context, String message) {
         Toast.makeText(context, message, Toast.LENGTH_SHORT).show();
+    }
+
+    /** Opens a file with whichever app handles it, through our read-only provider. */
+    public static void openFile(android.app.Activity activity, File file) {
+        if (file == null || !file.exists()) {
+            toast(activity, activity.getString(R.string.nothing_to_open));
+            return;
+        }
+        Prefs.addRecent(activity, file.getAbsolutePath());
+        Intent intent = new Intent(Intent.ACTION_VIEW);
+        intent.setDataAndType(ExplorerProvider.uriFor(file), Fs.mimeOf(file));
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        try {
+            activity.startActivity(intent);
+        } catch (ActivityNotFoundException e) {
+            toast(activity, activity.getString(R.string.nothing_to_open));
+        } catch (Exception e) {
+            toast(activity, activity.getString(R.string.nothing_to_open));
+        }
+    }
+
+    public static void openFolder(android.app.Activity activity, File dir) {
+        Intent intent = new Intent(activity, MainActivity.class);
+        intent.putExtra("dir", dir.getAbsolutePath());
+        activity.startActivity(intent);
     }
 
     public static void copy(Context context, String text) {

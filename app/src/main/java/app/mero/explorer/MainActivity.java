@@ -130,6 +130,12 @@ public class MainActivity extends AppCompatActivity {
         buildBar();
 
         adapter = new FileListAdapter(this, items, selectedPaths);
+        adapter.setRowMenuListener(new FileListAdapter.RowMenuListener() {
+            @Override
+            public void onRowMenu(Item item, View anchor) {
+                showRowMenu(item, anchor);
+            }
+        });
         list.setAdapter(adapter);
 
         list.setOnItemClickListener(new AdapterView.OnItemClickListener() {
@@ -557,14 +563,15 @@ public class MainActivity extends AppCompatActivity {
         bar.removeAllViews();
         int onAccent = Palette.onAccent(this);
         if (pasteMode != PASTE_NONE) {
-            bar.addView(Ui.chip(this, R.drawable.ic_check, getString(R.string.action_paste_here), onAccent,
+            LinearLayout row = newRow();
+            row.addView(Ui.chip(this, R.drawable.ic_check, getString(R.string.action_paste_here), onAccent,
                     new View.OnClickListener() {
                         @Override
                         public void onClick(View v) {
                             doPaste();
                         }
                     }));
-            bar.addView(Ui.chip(this, R.drawable.ic_back, getString(R.string.action_cancel), onAccent,
+            row.addView(Ui.chip(this, R.drawable.ic_back, getString(R.string.action_cancel), onAccent,
                     new View.OnClickListener() {
                         @Override
                         public void onClick(View v) {
@@ -576,62 +583,183 @@ public class MainActivity extends AppCompatActivity {
                     }));
             return;
         }
-        bar.addView(Ui.chip(this, R.drawable.ic_newfolder, getString(R.string.action_new_folder), onAccent,
+        LinearLayout first = newRow();
+        first.addView(Ui.chip(this, R.drawable.ic_newfolder, getString(R.string.action_new_folder), onAccent,
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
                         newFolder();
                     }
                 }));
-        bar.addView(Ui.chip(this, R.drawable.ic_copy, getString(R.string.action_copy), onAccent,
+        first.addView(Ui.chip(this, R.drawable.ic_folder, getString(R.string.action_open), onAccent,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        openSelection();
+                    }
+                }));
+        first.addView(Ui.chip(this, R.drawable.ic_copy, getString(R.string.action_copy), onAccent,
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
                         startPaste(PASTE_COPY);
                     }
                 }));
-        bar.addView(Ui.chip(this, R.drawable.ic_move, getString(R.string.action_move), onAccent,
+        first.addView(Ui.chip(this, R.drawable.ic_cut, getString(R.string.action_cut), onAccent,
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
                         startPaste(PASTE_MOVE);
                     }
                 }));
-        bar.addView(Ui.chip(this, R.drawable.ic_delete, getString(R.string.action_delete), onAccent,
+        first.addView(Ui.chip(this, R.drawable.ic_move, getString(R.string.action_move), onAccent,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        startPaste(PASTE_MOVE);
+                    }
+                }));
+
+        LinearLayout second = newRow();
+        second.addView(Ui.chip(this, R.drawable.ic_delete, getString(R.string.action_delete), onAccent,
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
                         confirmDelete();
                     }
                 }));
-        bar.addView(Ui.chip(this, R.drawable.ic_rename, getString(R.string.action_rename), onAccent,
+        second.addView(Ui.chip(this, R.drawable.ic_rename, getString(R.string.action_rename), onAccent,
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
                         rename();
                     }
                 }));
-        bar.addView(Ui.chip(this, R.drawable.ic_zip, getString(R.string.action_zip), onAccent,
+        second.addView(Ui.chip(this, R.drawable.ic_zip, getString(R.string.action_zip), onAccent,
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
                         zipSelection();
                     }
                 }));
-        bar.addView(Ui.chip(this, R.drawable.ic_unzip, getString(R.string.action_unzip), onAccent,
+        second.addView(Ui.chip(this, R.drawable.ic_unzip, getString(R.string.action_unzip), onAccent,
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
                         unzipSelection();
                     }
                 }));
-        bar.addView(Ui.chip(this, R.drawable.ic_search, getString(R.string.action_search), onAccent,
+        second.addView(Ui.chip(this, R.drawable.ic_search, getString(R.string.action_search), onAccent,
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
                         openSearch();
                     }
                 }));
+    }
+
+    private LinearLayout newRow() {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+        bar.addView(row);
+        return row;
+    }
+
+    private void openSelection() {
+        List<File> files = selectedFiles();
+        if (files.size() != 1) {
+            Ui.toast(this, getString(files.isEmpty() ? R.string.nothing_selected : R.string.action_open));
+            return;
+        }
+        File file = files.get(0);
+        if (file.isDirectory()) {
+            currentDir = file;
+            exitSelection();
+            showCurrent();
+        } else {
+            Ui.openFile(this, file);
+        }
+    }
+
+    private void selectSingle(Item item) {
+        selectionMode = true;
+        selectedPaths.clear();
+        selectedPaths.add(item.path());
+        adapter.setSelectionMode(true);
+        adapter.notifyDataSetChanged();
+        updateHeader();
+    }
+
+    private void showRowMenu(final Item item, View anchor) {
+        PopupMenu menu = new PopupMenu(this, anchor);
+        menu.getMenu().add(0, 1, 0, R.string.action_open);
+        menu.getMenu().add(0, 2, 1, R.string.action_copy);
+        menu.getMenu().add(0, 3, 2, R.string.action_cut);
+        menu.getMenu().add(0, 4, 3, R.string.action_move);
+        menu.getMenu().add(0, 5, 4, R.string.action_rename);
+        menu.getMenu().add(0, 6, 5, R.string.action_delete);
+        menu.getMenu().add(0, 7, 6, R.string.action_zip);
+        String lower = item.file.getName().toLowerCase();
+        if (item.file.isFile() && lower.endsWith(".zip")) {
+            menu.getMenu().add(0, 8, 7, R.string.action_unzip);
+        }
+        if (item.file.isDirectory()) {
+            boolean saved = Prefs.bookmarks(this).contains(item.path());
+            menu.getMenu().add(0, 9, 8, saved ? R.string.menu_bookmark_remove : R.string.menu_bookmark_add);
+        }
+        menu.setOnMenuItemClickListener(new PopupMenu.OnMenuItemClickListener() {
+            @Override
+            public boolean onMenuItemClick(MenuItem choice) {
+                switch (choice.getItemId()) {
+                    case 1:
+                        if (item.file.isDirectory()) {
+                            currentDir = item.file;
+                            exitSelection();
+                            showCurrent();
+                        } else {
+                            Ui.openFile(MainActivity.this, item.file);
+                        }
+                        return true;
+                    case 2:
+                        selectSingle(item);
+                        startPaste(PASTE_COPY);
+                        return true;
+                    case 3:
+                    case 4:
+                        selectSingle(item);
+                        startPaste(PASTE_MOVE);
+                        return true;
+                    case 5:
+                        selectSingle(item);
+                        rename();
+                        return true;
+                    case 6:
+                        selectSingle(item);
+                        confirmDelete();
+                        return true;
+                    case 7:
+                        selectSingle(item);
+                        zipSelection();
+                        return true;
+                    case 8:
+                        selectSingle(item);
+                        unzipSelection();
+                        return true;
+                    case 9:
+                        if (Prefs.bookmarks(MainActivity.this).contains(item.path())) {
+                            Prefs.removeBookmark(MainActivity.this, item.path());
+                        } else {
+                            Prefs.addBookmark(MainActivity.this, item.path());
+                        }
+                        return true;
+                    default:
+                        return false;
+                }
+            }
+        });
+        menu.show();
     }
 
     private void showMenu(View anchor) {
@@ -642,6 +770,10 @@ public class MainActivity extends AppCompatActivity {
                 ? R.string.menu_hidden_hide : R.string.menu_hidden_show);
         menu.getMenu().add(0, 4, 3, R.string.menu_settings);
         menu.getMenu().add(0, 5, 4, R.string.menu_about);
+        if (currentDir != null) {
+            boolean saved = Prefs.bookmarks(this).contains(currentDir.getAbsolutePath());
+            menu.getMenu().add(0, 6, 5, saved ? R.string.menu_bookmark_remove : R.string.menu_bookmark_add);
+        }
         menu.setOnMenuItemClickListener(new PopupMenu.OnMenuItemClickListener() {
             @Override
             public boolean onMenuItemClick(MenuItem item) {
@@ -661,6 +793,16 @@ public class MainActivity extends AppCompatActivity {
                         return true;
                     case 5:
                         startActivity(new Intent(MainActivity.this, AboutActivity.class));
+                        return true;
+                    case 6:
+                        if (currentDir != null) {
+                            String path = currentDir.getAbsolutePath();
+                            if (Prefs.bookmarks(MainActivity.this).contains(path)) {
+                                Prefs.removeBookmark(MainActivity.this, path);
+                            } else {
+                                Prefs.addBookmark(MainActivity.this, path);
+                            }
+                        }
                         return true;
                     default:
                         return false;
@@ -684,16 +826,7 @@ public class MainActivity extends AppCompatActivity {
     // ---------------------------------------------------------------- actions
 
     private void openFile(File file) {
-        Intent intent = new Intent(Intent.ACTION_VIEW);
-        intent.setDataAndType(ExplorerProvider.uriFor(file), Fs.mimeOf(file));
-        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        try {
-            startActivity(intent);
-        } catch (ActivityNotFoundException e) {
-            Ui.toast(this, getString(R.string.nothing_to_open));
-        } catch (Exception e) {
-            Ui.toast(this, getString(R.string.nothing_to_open));
-        }
+        Ui.openFile(this, file);
     }
 
     private void openSearch() {
@@ -847,7 +980,7 @@ public class MainActivity extends AppCompatActivity {
                     if (progress.cancelled()) {
                         throw new Fs.Cancelled();
                     }
-                    if (!Fs.deleteRecursive(file)) {
+                    if (!Trash.moveToBin(MainActivity.this, file)) {
                         throw new RuntimeException(file.getName());
                     }
                 }
@@ -856,6 +989,7 @@ public class MainActivity extends AppCompatActivity {
             @Override
             public void run() {
                 exitSelection();
+                Ui.toast(MainActivity.this, getString(R.string.moved_to_bin));
             }
         });
     }

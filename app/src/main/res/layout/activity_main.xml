@@ -133,7 +133,7 @@
         android:id="@+id/bar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="horizontal"
+        android:orientation="vertical"
         android:paddingTop="6dp"
         android:paddingBottom="6dp"
         android:paddingStart="2dp"

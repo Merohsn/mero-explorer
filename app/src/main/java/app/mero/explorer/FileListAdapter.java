@@ -9,6 +9,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.BaseAdapter;
 import android.widget.CheckBox;
+import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.TextView;
 
@@ -27,6 +28,15 @@ class FileListAdapter extends BaseAdapter {
     private final int strongSurface;
     private boolean selectionMode;
     private boolean showPaths;
+    private RowMenuListener menuListener;
+
+    interface RowMenuListener {
+        void onRowMenu(Item item, View anchor);
+    }
+
+    void setRowMenuListener(RowMenuListener listener) {
+        this.menuListener = listener;
+    }
 
     FileListAdapter(Context context, List<Item> items, Set<String> selected) {
         this.context = context;
@@ -75,6 +85,7 @@ class FileListAdapter extends BaseAdapter {
         TextView name = view.findViewById(R.id.rowName);
         TextView detail = view.findViewById(R.id.rowDetail);
         CheckBox check = view.findViewById(R.id.rowCheck);
+        ImageButton menu = view.findViewById(R.id.rowMenu);
 
         name.setText(item.name());
         name.setTextColor(Palette.text(context));
@@ -95,6 +106,20 @@ class FileListAdapter extends BaseAdapter {
             detail.setText(Fs.formatSize(item.file.length()) + "  ·  "
                     + DateUtils.formatDateTime(context, item.file.lastModified(),
                     DateUtils.FORMAT_SHOW_DATE | DateUtils.FORMAT_ABBREV_MONTH));
+        }
+
+        if (menuListener == null) {
+            menu.setVisibility(View.GONE);
+        } else {
+            menu.setVisibility(View.VISIBLE);
+            menu.setColorFilter(dim);
+            final Item clicked = item;
+            menu.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    menuListener.onRowMenu(clicked, v);
+                }
+            });
         }
 
         boolean isSelected = selected.contains(item.path());
