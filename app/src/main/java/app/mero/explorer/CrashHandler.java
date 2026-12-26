@@ -83,16 +83,36 @@ public final class CrashHandler implements Thread.UncaughtExceptionHandler {
         }
         printer.flush();
 
+        String body = head.toString() + trace.toString();
+        writeTo(out, body);
+        // A second copy where a file manager can reach it, so a report survives the app not opening.
+        try {
+            File external = context.getExternalFilesDir(null);
+            if (external != null) {
+                writeTo(new File(external, out.getName()), body);
+            }
+        } catch (Throwable ignored) {
+        }
+        try {
+            File downloads = android.os.Environment.getExternalStoragePublicDirectory(
+                    android.os.Environment.DIRECTORY_DOWNLOADS);
+            if (downloads != null && downloads.exists()) {
+                writeTo(new File(downloads, "MeroExplorer-" + out.getName()), body);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static void writeTo(File target, String body) {
         FileOutputStream stream = null;
         Writer writer = null;
         try {
-            stream = new FileOutputStream(out);
+            stream = new FileOutputStream(target);
             writer = new OutputStreamWriter(stream, "UTF-8");
-            writer.write(head.toString());
-            writer.write(trace.toString());
+            writer.write(body);
             writer.flush();
         } catch (Throwable ignored) {
-            // Nothing useful can be done from inside a crash; the report is best effort.
+            // Best effort: nothing useful can be done from inside a crash.
         } finally {
             try {
                 if (writer != null) writer.close();

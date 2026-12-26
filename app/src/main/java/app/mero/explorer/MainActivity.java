@@ -98,6 +98,16 @@ public class MainActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         Prefs.init(this);
         super.onCreate(savedInstanceState);
+        try {
+            buildUi(savedInstanceState);
+        } catch (Throwable failure) {
+            // The browser must never show a blank window: if anything above throws, put the trace
+            // on screen so it can be copied and sent, instead of "it doesn't open".
+            showFailure(failure);
+        }
+    }
+
+    private void buildUi(Bundle savedInstanceState) {
         setContentView(R.layout.activity_main);
 
         root = findViewById(R.id.root);
@@ -187,6 +197,52 @@ public class MainActivity extends AppCompatActivity {
             }
         }
         showCurrent();
+    }
+
+    private void showFailure(Throwable failure) {
+        try {
+            java.io.StringWriter buffer = new java.io.StringWriter();
+            failure.printStackTrace(new java.io.PrintWriter(buffer));
+
+            LinearLayout box = new LinearLayout(this);
+            box.setOrientation(LinearLayout.VERTICAL);
+            box.setBackgroundColor(0xFFFAFAFB);
+            int pad = Palette.dp(this, 18);
+            box.setPadding(pad, pad * 2, pad, pad);
+
+            TextView title = new TextView(this);
+            title.setText("Mero Explorer could not start");
+            title.setTextSize(18);
+            title.setTypeface(title.getTypeface(), android.graphics.Typeface.BOLD);
+            title.setTextColor(0xFF14141A);
+            box.addView(title);
+
+            TextView trace = new TextView(this);
+            trace.setText(buffer.toString());
+            trace.setTextSize(11);
+            trace.setTypeface(android.graphics.Typeface.MONOSPACE);
+            trace.setTextIsSelectable(true);
+            trace.setTextColor(0xFF14141A);
+
+            android.widget.ScrollView scroll = new android.widget.ScrollView(this);
+            scroll.addView(trace);
+            box.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
+            final String text = buffer.toString();
+            Button copy = new Button(this);
+            copy.setText(R.string.crash_copy);
+            copy.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    Ui.copy(MainActivity.this, text);
+                    Ui.toast(MainActivity.this, getString(R.string.crash_copied));
+                }
+            });
+            box.addView(copy);
+
+            setContentView(box);
+        } catch (Throwable ignored) {
+        }
     }
 
     @Override
