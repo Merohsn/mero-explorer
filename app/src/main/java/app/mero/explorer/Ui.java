@@ -1,0 +1,152 @@
+package app.mero.explorer;
+
+import android.app.Activity;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
+import android.graphics.Color;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+
+/** Small view helpers: the bottom bar chips, the tinted surfaces, the insets. */
+public final class Ui {
+
+    private Ui() {
+    }
+
+    public static void toast(Context context, String message) {
+        Toast.makeText(context, message, Toast.LENGTH_SHORT).show();
+    }
+
+    public static void copy(Context context, String text) {
+        ClipboardManager manager = (ClipboardManager) context.getSystemService(Context.CLIPBOARD_SERVICE);
+        if (manager != null) {
+            manager.setPrimaryClip(ClipData.newPlainText("Mero Explorer", text));
+        }
+    }
+
+    public static int dp(Context context, float value) {
+        return Palette.dp(context, value);
+    }
+
+    public static void setSelectableBackground(Context context, View view) {
+        TypedValue value = new TypedValue();
+        if (context.getTheme().resolveAttribute(android.R.attr.selectableItemBackground, value, true)) {
+            view.setBackgroundResource(value.resourceId);
+        }
+    }
+
+    public static void setSelectableBorderless(Context context, View view) {
+        TypedValue value = new TypedValue();
+        if (context.getTheme().resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, value, true)) {
+            view.setBackgroundResource(value.resourceId);
+        }
+    }
+
+    /** One action in the bottom bar: a heavy icon with a bold label under it, both on the accent. */
+    public static View chip(Context context, int iconRes, String label, int colour, View.OnClickListener click) {
+        LinearLayout box = new LinearLayout(context);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setGravity(Gravity.CENTER_HORIZONTAL);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        box.setLayoutParams(params);
+        int padH = dp(context, 1);
+        box.setPadding(padH, dp(context, 4), padH, dp(context, 4));
+        box.setClickable(true);
+        box.setFocusable(true);
+        setSelectableBorderless(context, box);
+
+        ImageView icon = new ImageView(context);
+        LinearLayout.LayoutParams iconParams = new LinearLayout.LayoutParams(dp(context, 23), dp(context, 23));
+        icon.setLayoutParams(iconParams);
+        icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        icon.setImageResource(iconRes);
+        icon.setColorFilter(colour);
+        box.addView(icon);
+
+        TextView text = new TextView(context);
+        LinearLayout.LayoutParams textParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        text.setLayoutParams(textParams);
+        text.setText(label);
+        text.setTextColor(colour);
+        text.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f);
+        text.setTypeface(text.getTypeface(), android.graphics.Typeface.BOLD);
+        text.setGravity(Gravity.CENTER_HORIZONTAL);
+        text.setMaxLines(2);
+        text.setPadding(0, dp(context, 3), 0, 0);
+        box.addView(text);
+
+        if (click != null) {
+            box.setOnClickListener(click);
+        }
+        return box;
+    }
+
+    public static View barItem(Context context, int iconRes, String label, int colour, View.OnClickListener click) {
+        return chip(context, iconRes, label, colour, click);
+    }
+
+    /** Keeps the header under the status bar and the bottom bar above the navigation bar. */
+    public static void applyBars(final Activity activity, final View header, final View bar) {
+        WindowCompat.setDecorFitsSystemWindows(activity.getWindow(), false);
+        final int headerLeft = header.getPaddingLeft();
+        final int headerTop = header.getPaddingTop();
+        final int headerRight = header.getPaddingRight();
+        final int headerBottom = header.getPaddingBottom();
+        final int barLeft = bar == null ? 0 : bar.getPaddingLeft();
+        final int barTop = bar == null ? 0 : bar.getPaddingTop();
+        final int barRight = bar == null ? 0 : bar.getPaddingRight();
+        final int barBottom = bar == null ? 0 : bar.getPaddingBottom();
+
+        ViewCompat.setOnApplyWindowInsetsListener(activity.getWindow().getDecorView(),
+                new androidx.core.view.OnApplyWindowInsetsListener() {
+                    @Override
+                    public WindowInsetsCompat onApplyWindowInsets(View view, WindowInsetsCompat insets) {
+                        Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars()
+                                | WindowInsetsCompat.Type.displayCutout());
+                        header.setPadding(headerLeft + bars.left, headerTop + bars.top,
+                                headerRight + bars.right, headerBottom);
+                        if (bar != null) {
+                            bar.setPadding(barLeft + bars.left, barTop, barRight + bars.right,
+                                    barBottom + bars.bottom);
+                        }
+                        return insets;
+                    }
+                });
+    }
+
+    /** For the plain screens: pad the whole root so nothing hides under the system bars. */
+    public static void padRoot(final Activity activity, final View root) {
+        WindowCompat.setDecorFitsSystemWindows(activity.getWindow(), false);
+        final int left = root.getPaddingLeft();
+        final int top = root.getPaddingTop();
+        final int right = root.getPaddingRight();
+        final int bottom = root.getPaddingBottom();
+        ViewCompat.setOnApplyWindowInsetsListener(root, new androidx.core.view.OnApplyWindowInsetsListener() {
+            @Override
+            public WindowInsetsCompat onApplyWindowInsets(View view, WindowInsetsCompat insets) {
+                Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars()
+                        | WindowInsetsCompat.Type.displayCutout());
+                root.setPadding(left + bars.left, top + bars.top, right + bars.right, bottom + bars.bottom);
+                return insets;
+            }
+        });
+    }
+
+    public static int dpColor(float luminance) {
+        return luminance > 0.6f ? Color.BLACK : Color.WHITE;
+    }
+}

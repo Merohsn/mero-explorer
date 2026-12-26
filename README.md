@@ -1,0 +1,38 @@
+# Mero Explorer
+
+Amr Hassan's own Android file manager, written from scratch. Package `app.mero.explorer`.
+
+This is the first milestone: a working file browser, not a feature list.
+
+## What it does
+
+- Storage roots (internal storage, SD card) and browsing of any folder
+- Opens files with whichever app handles the type, through its own read-only content provider
+- Copy, move, delete, rename, new folder
+- Search by name from the current folder down
+- Zip a selection, unzip an archive (with a guard against entries that would escape the folder)
+
+## Standing requirements of the app's owner, built in
+
+- Arabic and English only. The resource filter keeps AndroidX from adding other languages.
+- The chosen accent colours the bars and the tinted surfaces; twelve accents in Settings.
+- Bold, heavy text and icons; labels wrap instead of being cut off.
+- Settings holds the theme, the accent, the crash reports and the About screen.
+- About shows Amr Hassan, amrhassan23@yahoo.com and @AmrHassanESL.
+- A crash handler is installed in `attachBaseContext`, before anything else can fail, and writes a
+  readable, copyable report into the app's files directory. Settings shows the reports.
+
+## Build
+
+GitHub Actions builds and signs every push to `main`: `.github/workflows/mero-explorer.yml`.
+The signing key is the app's own; its four secrets are `MERO_KEYSTORE_B64`, `MERO_STORE_PASSWORD`,
+`MERO_KEY_ALIAS`, `MERO_KEY_PASSWORD`. The key itself is kept in the private repository
+`Merohsn/mero-explorer-signing` so a build can always be reproduced.
+
+Locally: `gradle assembleRelease` with `ANDROID_HOME` set, `signing.properties` present, and JDK 17.
+
+## Not in this build, on purpose
+
+Favourites and bookmarks, sorting and view options, two-pane landscape, rar/7z/tar and passwords,
+an APK and archive signer, an HTTP file server, SMB and FTP, root operations, a text editor.
+Each is added only after the one before it works on the owner's phone.

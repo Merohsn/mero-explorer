@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">مستكشف ميرو</string>
+
+    <string name="roots_title">التخزين</string>
+    <string name="internal_storage">التخزين الداخلي</string>
+    <string name="sd_card">بطاقة الذاكرة</string>
+    <string name="empty_folder">هذا المجلد فارغ</string>
+    <string name="loading">جارٍ التحميل…</string>
+    <string name="files_count">%1$d عنصر</string>
+
+    <string name="perm_title">مطلوب الوصول إلى الملفات</string>
+    <string name="perm_body">يحتاج مستكشف ميرو إلى الوصول إلى جميع الملفات لعرض ملفات هذا الهاتف وتغييرها.</string>
+    <string name="perm_button">منح الوصول</string>
+    <string name="perm_denied">بدون هذا الوصول لا يمكن عرض المجلدات.</string>
+
+    <string name="action_new_folder">مجلد جديد</string>
+    <string name="action_copy">نسخ</string>
+    <string name="action_move">نقل</string>
+    <string name="action_delete">حذف</string>
+    <string name="action_rename">إعادة تسمية</string>
+    <string name="action_zip">ضغط</string>
+    <string name="action_unzip">استخراج</string>
+    <string name="action_search">بحث</string>
+    <string name="action_paste_here">لصق هنا</string>
+    <string name="action_cancel">إلغاء</string>
+    <string name="action_back">رجوع</string>
+
+    <string name="menu_select_all">تحديد الكل</string>
+    <string name="menu_refresh">تحديث</string>
+    <string name="menu_hidden_show">إظهار الملفات المخفية</string>
+    <string name="menu_hidden_hide">إخفاء الملفات المخفية</string>
+    <string name="menu_settings">الإعدادات</string>
+    <string name="menu_about">حول</string>
+
+    <string name="selected_count">%1$d محدد</string>
+    <string name="paste_copy_hint">جارٍ النسخ إلى %1$s</string>
+    <string name="paste_move_hint">جارٍ النقل إلى %1$s</string>
+
+    <string name="dialog_new_folder">اسم المجلد الجديد</string>
+    <string name="dialog_rename">الاسم الجديد</string>
+    <string name="dialog_zip_name">اسم الملف المضغوط</string>
+    <string name="hint_name">الاسم</string>
+    <string name="confirm_delete_title">حذف؟</string>
+    <string name="confirm_delete_body">سيتم حذف %1$d عنصر نهائيًا. لا يمكن التراجع.</string>
+    <string name="confirm_unzip_title">استخراج</string>
+    <string name="confirm_unzip_body">استخراج %1$s في هذا المجلد؟</string>
+    <string name="btn_cancel">إلغاء</string>
+    <string name="btn_ok">موافق</string>
+    <string name="btn_create">إنشاء</string>
+    <string name="btn_rename">إعادة تسمية</string>
+    <string name="btn_delete">حذف</string>
+    <string name="btn_copy">نسخ</string>
+    <string name="btn_save">حفظ</string>
+
+    <string name="working">جارٍ العمل…</string>
+    <string name="op_copy_title">جارٍ النسخ</string>
+    <string name="op_move_title">جارٍ النقل</string>
+    <string name="op_delete_title">جارٍ الحذف</string>
+    <string name="op_zip_title">جارٍ الضغط</string>
+    <string name="op_unzip_title">جارٍ الاستخراج</string>
+    <string name="op_search_title">جارٍ البحث</string>
+    <string name="done">تم</string>
+    <string name="failed">فشل</string>
+    <string name="cancelled">أُلغي</string>
+    <string name="nothing_to_open">لا يوجد تطبيق في هذا الهاتف يفتح هذا الملف</string>
+    <string name="nothing_selected">اختر شيئًا أولًا</string>
+    <string name="copied_to_clipboard">تم النسخ</string>
+    <string name="name_in_use">يوجد ملف بهذا الاسم بالفعل</string>
+    <string name="err_generic">حدث خطأ ما</string>
+    <string name="already_exists_skipped">تم تخطي %1$d عنصر موجود بالفعل</string>
+
+    <string name="settings_title">الإعدادات</string>
+    <string name="settings_theme">المظهر</string>
+    <string name="theme_system">النظام</string>
+    <string name="theme_light">فاتح</string>
+    <string name="theme_dark">داكن</string>
+    <string name="settings_colour">لون التمييز</string>
+    <string name="settings_crashes">تقارير الأعطال</string>
+    <string name="settings_crashes_summary">تقارير يحفظها التطبيق عند حدوث خطأ</string>
+    <string name="settings_about">حول مستكشف ميرو</string>
+    <string name="settings_version">الإصدار %1$s</string>
+
+    <string name="crashes_title">تقارير الأعطال</string>
+    <string name="crashes_empty">لا توجد تقارير أعطال. جيد.</string>
+    <string name="crash_copy">نسخ</string>
+    <string name="crash_copied">تم نسخ التقرير</string>
+    <string name="crash_delete_all">حذف الكل</string>
+    <string name="crash_details_title">تقرير العطل</string>
+    <string name="crash_count">%1$d تقرير</string>
+
+    <string name="about_title">حول</string>
+    <string name="about_tagline">مدير ملفات بُني لأمر حسن</string>
+    <string name="about_developer">المطوّر</string>
+    <string name="about_email">البريد الإلكتروني</string>
+    <string name="about_handle">تيليجرام</string>
+    <string name="about_version">الإصدار</string>
+    <string name="about_credit">مكتوب من الصفر لهذا الهاتف. بدون أي كود منقول.</string>
+
+    <string name="search_title">بحث</string>
+    <string name="search_hint">ابحث بالاسم</string>
+    <string name="search_empty">لا توجد ملفات مطابقة</string>
+    <string name="search_scanning">جارٍ البحث…</string>
+    <string name="search_in">البحث في %1$s</string>
+    <string name="search_stop">إيقاف</string>
+
+    <string name="progress_line">%1$s — %2$d%%</string>
+    <string name="open_with">فتح</string>
+    <string name="folder_label">مجلد</string>
+    <string name="root_device">هذا الهاتف</string>
+</resources>

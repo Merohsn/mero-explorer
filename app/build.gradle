@@ -1,0 +1,64 @@
+plugins {
+    id 'com.android.application'
+}
+
+def signingPropsFile = rootProject.file("signing.properties")
+
+android {
+    namespace 'app.mero.explorer'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId "app.mero.explorer"
+        minSdk 24
+        targetSdk 36
+        versionCode 1
+        versionName "1.0.0"
+    }
+
+    signingConfigs {
+        release {
+            if (signingPropsFile.exists()) {
+                def p = new Properties()
+                signingPropsFile.withInputStream { p.load(it) }
+                storeFile file(p['STORE_FILE'])
+                storePassword p['STORE_PASSWORD']
+                keyAlias p['KEY_ALIAS']
+                keyPassword p['KEY_PASSWORD']
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            shrinkResources false
+            if (signingPropsFile.exists()) {
+                signingConfig signingConfigs.release
+            }
+        }
+        debug {
+            applicationIdSuffix ".debug"
+        }
+    }
+
+    androidResources {
+        localeFilters += ['en', 'ar']
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}
+
+dependencies {
+    implementation 'androidx.appcompat:appcompat:1.7.0'
+    implementation 'androidx.core:core:1.13.1'
+    implementation 'com.google.android.material:material:1.12.0'
+}
