@@ -29,6 +29,7 @@ public class AboutActivity extends AppCompatActivity {
         Prefs.init(this);
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_about);
+        Ui.systemBars(this);
 
         root = findViewById(R.id.aboutRoot);
         header = findViewById(R.id.headerSimple);

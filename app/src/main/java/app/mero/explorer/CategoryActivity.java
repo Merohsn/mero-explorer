@@ -46,6 +46,7 @@ public class CategoryActivity extends AppCompatActivity {
         Prefs.init(this);
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_category);
+        Ui.systemBars(this);
 
         root = findViewById(R.id.categoryRoot);
         header = findViewById(R.id.headerSimple);

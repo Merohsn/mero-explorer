@@ -36,6 +36,7 @@ public class RecycleBinActivity extends AppCompatActivity {
         Prefs.init(this);
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_bin);
+        Ui.systemBars(this);
 
         root = findViewById(R.id.binRoot);
         header = findViewById(R.id.headerSimple);

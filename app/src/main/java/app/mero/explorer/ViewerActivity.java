@@ -3,6 +3,7 @@ package app.mero.explorer;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
+import android.graphics.SurfaceTexture;
 import android.graphics.pdf.PdfRenderer;
 import android.media.MediaPlayer;
 import android.net.Uri;
@@ -12,6 +13,8 @@ import android.os.Looper;
 import android.os.ParcelFileDescriptor;
 import android.text.method.ScrollingMovementMethod;
 import android.view.Gravity;
+import android.view.Surface;
+import android.view.TextureView;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -48,6 +51,13 @@ public class ViewerActivity extends AppCompatActivity {
     private File file;
     private MediaPlayer player;
     private boolean playing;
+    private MediaPlayer videoPlayer;
+    private Surface videoSurface;
+    private TextureView videoTexture;
+    private ImageButton videoPlay;
+    private SeekBar videoSeek;
+    private TextView videoTime;
+    private boolean videoPlaying;
 
     private final Object pdfLock = new Object();
     private final java.util.HashSet<Integer> pdfPending = new java.util.HashSet<>();
@@ -66,6 +76,7 @@ public class ViewerActivity extends AppCompatActivity {
         Prefs.init(this);
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_viewer);
+        Ui.systemBars(this);
 
         root = findViewById(R.id.viewerRoot);
         header = findViewById(R.id.headerSimple);
@@ -326,25 +337,208 @@ public class ViewerActivity extends AppCompatActivity {
     // ---------------------------------------------------------------- video
 
     private void showVideo() {
-        VideoView view = new VideoView(this);
-        view.setBackgroundColor(Color.BLACK);
-        MediaController controller = new MediaController(this);
-        controller.setAnchorView(view);
-        view.setMediaController(controller);
-        content.addView(view, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+        FrameLayout stage = new FrameLayout(this);
+        stage.setBackgroundColor(Color.BLACK);
+        content.addView(stage, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
+
+        // A TextureView, not a VideoView: the surface is handed to the player explicitly, so the
+        // picture is attached before playback starts instead of relying on it turning up.
+        final TextureView texture = new TextureView(this);
+        stage.addView(texture, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
+        texture.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                toggleVideo();
+            }
+        });
+
+        LinearLayout controls = new LinearLayout(this);
+        controls.setOrientation(LinearLayout.HORIZONTAL);
+        controls.setGravity(Gravity.CENTER_VERTICAL);
+        int pad = Palette.dp(this, 12);
+        controls.setPadding(pad, pad, pad, pad);
+        controls.setBackgroundColor(0x66000000);
+
+        videoPlay = new ImageButton(this);
+        videoPlay.setImageResource(android.R.drawable.ic_media_play);
+        videoPlay.setColorFilter(0xFFFFFFFF);
+        videoPlay.setBackgroundColor(Color.TRANSPARENT);
+        int button = Palette.dp(this, 40);
+        videoPlay.setLayoutParams(new LinearLayout.LayoutParams(button, button));
+        videoPlay.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                toggleVideo();
+            }
+        });
+        controls.addView(videoPlay);
+
+        videoSeek = new SeekBar(this);
+        LinearLayout.LayoutParams seekParams = new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        seekParams.leftMargin = pad;
+        seekParams.rightMargin = pad;
+        videoSeek.setProgressTintList(android.content.res.ColorStateList.valueOf(Palette.accent(this)));
+        controls.addView(videoSeek, seekParams);
+
+        videoTime = new TextView(this);
+        videoTime.setTextColor(0xFFFFFFFF);
+        videoTime.setTextSize(12);
+        videoTime.setText("00:00");
+        controls.addView(videoTime);
+
+        stage.addView(controls, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
+
+        videoSeek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
+                if (fromUser && videoPlayer != null) {
+                    videoPlayer.seekTo(progress);
+                }
+            }
+
+            @Override
+            public void onStartTrackingTouch(SeekBar bar) {
+            }
+
+            @Override
+            public void onStopTrackingTouch(SeekBar bar) {
+            }
+        });
+
+        texture.setSurfaceTextureListener(new TextureView.SurfaceTextureListener() {
+            @Override
+            public void onSurfaceTextureAvailable(SurfaceTexture texture, int width, int height) {
+                videoSurface = new Surface(texture);
+                startVideo();
+            }
+
+            @Override
+            public void onSurfaceTextureSizeChanged(SurfaceTexture texture, int width, int height) {
+            }
+
+            @Override
+            public boolean onSurfaceTextureDestroyed(SurfaceTexture texture) {
+                releaseVideo();
+                return true;
+            }
+
+            @Override
+            public void onSurfaceTextureUpdated(SurfaceTexture texture) {
+            }
+        });
+    }
+
+    private void startVideo() {
+        if (videoSurface == null || videoPlayer != null) {
+            return;
+        }
         try {
-            view.setVideoURI(Uri.fromFile(file));
-            view.setOnPreparedListener(new MediaPlayer.OnPreparedListener() {
+            videoPlayer = new MediaPlayer();
+            videoPlayer.setSurface(videoSurface);
+            videoPlayer.setDataSource(file.getAbsolutePath());
+            videoPlayer.setOnPreparedListener(new MediaPlayer.OnPreparedListener() {
                 @Override
                 public void onPrepared(MediaPlayer mp) {
+                    if (videoSeek != null) {
+                        videoSeek.setMax(Math.max(1, mp.getDuration()));
+                    }
                     mp.setLooping(false);
+                    mp.start();
+                    videoPlaying = true;
+                    if (videoPlay != null) {
+                        videoPlay.setImageResource(android.R.drawable.ic_media_pause);
+                    }
+                    tickVideo();
                 }
             });
-            view.start();
-        } catch (Throwable t) {
+            videoPlayer.setOnCompletionListener(new MediaPlayer.OnCompletionListener() {
+                @Override
+                public void onCompletion(MediaPlayer mp) {
+                    videoPlaying = false;
+                    if (videoPlay != null) {
+                        videoPlay.setImageResource(android.R.drawable.ic_media_play);
+                    }
+                }
+            });
+            videoPlayer.setOnErrorListener(new MediaPlayer.OnErrorListener() {
+                @Override
+                public boolean onError(MediaPlayer mp, int what, int extra) {
+                    content.removeAllViews();
+                    content.addView(message(R.string.viewer_failed));
+                    return true;
+                }
+            });
+            videoPlayer.prepareAsync();
+        } catch (Throwable broken) {
             content.removeAllViews();
             content.addView(message(R.string.viewer_failed));
+        }
+    }
+
+    private void toggleVideo() {
+        if (videoPlayer == null) {
+            return;
+        }
+        try {
+            if (videoPlayer.isPlaying()) {
+                videoPlayer.pause();
+                videoPlaying = false;
+                if (videoPlay != null) {
+                    videoPlay.setImageResource(android.R.drawable.ic_media_play);
+                }
+            } else {
+                videoPlayer.start();
+                videoPlaying = true;
+                if (videoPlay != null) {
+                    videoPlay.setImageResource(android.R.drawable.ic_media_pause);
+                }
+                tickVideo();
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void tickVideo() {
+        ui.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                if (videoPlayer == null || !videoPlaying) {
+                    return;
+                }
+                try {
+                    int position = videoPlayer.getCurrentPosition();
+                    if (videoSeek != null) {
+                        videoSeek.setProgress(position);
+                    }
+                    if (videoTime != null) {
+                        videoTime.setText(format(position) + " / " + format(videoPlayer.getDuration()));
+                    }
+                } catch (Throwable ignored) {
+                }
+                ui.postDelayed(this, 500);
+            }
+        }, 500);
+    }
+
+    private void releaseVideo() {
+        videoPlaying = false;
+        if (videoPlayer != null) {
+            try {
+                videoPlayer.release();
+            } catch (Throwable ignored) {
+            }
+            videoPlayer = null;
+        }
+        if (videoSurface != null) {
+            try {
+                videoSurface.release();
+            } catch (Throwable ignored) {
+            }
+            videoSurface = null;
         }
     }
 
@@ -514,6 +708,7 @@ public class ViewerActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        releaseVideo();
         closePdf();
         if (player != null) {
             try {

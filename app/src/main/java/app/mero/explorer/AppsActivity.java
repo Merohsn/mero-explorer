@@ -53,6 +53,7 @@ public class AppsActivity extends AppCompatActivity {
         Prefs.init(this);
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_apps);
+        Ui.systemBars(this);
 
         root = findViewById(R.id.appsRoot);
         header = findViewById(R.id.headerSimple);

@@ -84,6 +84,7 @@ public class SearchActivity extends AppCompatActivity {
         Prefs.init(this);
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_search);
+        Ui.systemBars(this);
 
         root = findViewById(R.id.searchRoot);
         header = findViewById(R.id.headerSimple);

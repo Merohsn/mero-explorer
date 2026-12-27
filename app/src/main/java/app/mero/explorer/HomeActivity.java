@@ -62,6 +62,7 @@ public class HomeActivity extends AppCompatActivity {
         Prefs.init(this);
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_home);
+        Ui.systemBars(this);
 
         root = findViewById(R.id.homeRoot);
         header = findViewById(R.id.homeHeader);

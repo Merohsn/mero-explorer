@@ -39,6 +39,7 @@ public class CrashesActivity extends AppCompatActivity {
         Prefs.init(this);
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_crashes);
+        Ui.systemBars(this);
 
         root = findViewById(R.id.crashesRoot);
         header = findViewById(R.id.headerSimple);

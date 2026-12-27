@@ -19,6 +19,7 @@ import android.widget.Toast;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.core.view.WindowInsetsCompat;
 
 import java.io.File;
@@ -220,6 +221,22 @@ public final class Ui {
                         return insets;
                     }
                 });
+    }
+
+    /**
+     * The clock and icons in the status and navigation bars must read against this app's own
+     * background: dark symbols on a light screen, light symbols on a dark one.
+     */
+    public static void systemBars(final Activity activity) {
+        try {
+            WindowCompat.setDecorFitsSystemWindows(activity.getWindow(), false);
+            WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(
+                    activity.getWindow(), activity.getWindow().getDecorView());
+            boolean lightSymbols = Palette.isDark(activity);
+            controller.setAppearanceLightStatusBars(!lightSymbols);
+            controller.setAppearanceLightNavigationBars(!lightSymbols);
+        } catch (Throwable ignored) {
+        }
     }
 
     /** For the plain screens: pad the whole root so nothing hides under the system bars. */

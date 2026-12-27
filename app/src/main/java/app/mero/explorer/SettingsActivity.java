@@ -35,6 +35,7 @@ public class SettingsActivity extends AppCompatActivity {
         Prefs.init(this);
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_settings);
+        Ui.systemBars(this);
 
         root = findViewById(R.id.settingsRoot);
         header = findViewById(R.id.headerSimple);
