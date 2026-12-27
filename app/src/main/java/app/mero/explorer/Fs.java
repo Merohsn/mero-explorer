@@ -250,6 +250,263 @@ public final class Fs {
     }
 
     /** Returns the number of entries written. Refuses entries that would escape the folder. */
+    /** An archive the app could not open, carrying the sentence the screen should show. */
+    public static class ArchiveProblem extends Exception {
+        final int messageRes;
+
+        ArchiveProblem(int messageRes, Throwable cause) {
+            super(cause == null ? "" : String.valueOf(cause.getMessage()));
+            this.messageRes = messageRes;
+        }
+    }
+
+    /** True for the archive types Extract can open. */
+    public static boolean isArchive(String name) {
+        String lower = name.toLowerCase(Locale.US);
+        return lower.endsWith(".zip") || lower.endsWith(".rar") || lower.endsWith(".7z")
+                || lower.endsWith(".tar") || lower.endsWith(".tar.gz") || lower.endsWith(".tgz")
+                || lower.endsWith(".gz");
+    }
+
+    /**
+     * Extract, whatever the archive is: zip and gzip by the platform's own readers, rar by junrar
+     * (BSD), 7z and tar by Apache Commons Compress. A locked or damaged archive comes back as an
+     * ArchiveProblem with a sentence to show; it never takes the app down.
+     */
+    public static int extract(File archive, File destDir, Progress p)
+            throws IOException, ArchiveProblem {
+        String name = archive.getName().toLowerCase(Locale.US);
+        if (name.endsWith(".zip")) {
+            return unzip(archive, destDir, p);
+        }
+        if (name.endsWith(".rar")) {
+            return extractRar(archive, destDir, p);
+        }
+        if (name.endsWith(".7z")) {
+            return extractSevenZip(archive, destDir, p);
+        }
+        if (name.endsWith(".tar.gz") || name.endsWith(".tgz")) {
+            return extractTar(archive, destDir, p, true);
+        }
+        if (name.endsWith(".tar")) {
+            return extractTar(archive, destDir, p, false);
+        }
+        if (name.endsWith(".gz")) {
+            return extractGzip(archive, destDir, p);
+        }
+        throw new ArchiveProblem(R.string.archive_unsupported, null);
+    }
+
+    private static File safeTarget(File destDir, String entryName) throws IOException {
+        File target = new File(destDir, entryName);
+        String root = destDir.getCanonicalPath();
+        String canonical = target.getCanonicalPath();
+        if (!canonical.equals(root) && !canonical.startsWith(root + File.separator)) {
+            throw new IOException("unsafe path in archive: " + entryName);
+        }
+        return target;
+    }
+
+    private static void writeEntry(InputStream in, File target, Progress p, byte[] buffer)
+            throws IOException {
+        File parent = target.getParentFile();
+        if (parent != null && !parent.exists()) {
+            parent.mkdirs();
+        }
+        OutputStream out = null;
+        try {
+            out = new BufferedOutputStream(new FileOutputStream(target));
+            int read;
+            while ((read = in.read(buffer)) > 0) {
+                if (p != null && p.cancelled()) {
+                    throw new Cancelled();
+                }
+                out.write(buffer, 0, read);
+            }
+            out.flush();
+        } finally {
+            closeQuietly(out);
+        }
+    }
+
+    private static int extractRar(File archive, File destDir, Progress p)
+            throws IOException, ArchiveProblem {
+        int written = 0;
+        byte[] buffer = new byte[64 * 1024];
+        com.github.junrar.Archive rar = null;
+        try {
+            rar = new com.github.junrar.Archive(archive);
+            for (com.github.junrar.rarfile.FileHeader header : rar.getFileHeaders()) {
+                if (p != null && p.cancelled()) {
+                    throw new Cancelled();
+                }
+                String entryName = header.getFileName();
+                if (entryName == null) {
+                    continue;
+                }
+                entryName = entryName.replace('\\', '/');
+                File target = safeTarget(destDir, entryName);
+                if (header.isDirectory()) {
+                    if (!target.exists()) {
+                        target.mkdirs();
+                    }
+                    continue;
+                }
+                InputStream in = null;
+                try {
+                    in = rar.getInputStream(header);
+                    writeEntry(in, target, p, buffer);
+                } finally {
+                    closeQuietly(in);
+                }
+                written++;
+                if (p != null) {
+                    p.step(target.getName(), written, -1);
+                }
+            }
+        } catch (com.github.junrar.exception.RarException e) {
+            throw new ArchiveProblem(R.string.archive_damaged, e);
+        } finally {
+            if (rar != null) {
+                try {
+                    rar.close();
+                } catch (Throwable ignored) {
+                }
+            }
+        }
+        return written;
+    }
+
+    private static int extractSevenZip(File archive, File destDir, Progress p)
+            throws IOException, ArchiveProblem {
+        int written = 0;
+        byte[] buffer = new byte[64 * 1024];
+        org.apache.commons.compress.archivers.sevenz.SevenZFile sevenZ = null;
+        try {
+            sevenZ = new org.apache.commons.compress.archivers.sevenz.SevenZFile(archive);
+            org.apache.commons.compress.archivers.sevenz.SevenZArchiveEntry entry;
+            while ((entry = sevenZ.getNextEntry()) != null) {
+                if (p != null && p.cancelled()) {
+                    throw new Cancelled();
+                }
+                String entryName = entry.getName();
+                if (entryName == null) {
+                    continue;
+                }
+                File target = safeTarget(destDir, entryName.replace('\\', '/'));
+                if (entry.isDirectory()) {
+                    if (!target.exists()) {
+                        target.mkdirs();
+                    }
+                    continue;
+                }
+                File parent = target.getParentFile();
+                if (parent != null && !parent.exists()) {
+                    parent.mkdirs();
+                }
+                OutputStream out = null;
+                try {
+                    out = new BufferedOutputStream(new FileOutputStream(target));
+                    int read;
+                    while ((read = sevenZ.read(buffer)) > 0) {
+                        if (p != null && p.cancelled()) {
+                            throw new Cancelled();
+                        }
+                        out.write(buffer, 0, read);
+                    }
+                    out.flush();
+                } finally {
+                    closeQuietly(out);
+                }
+                written++;
+                if (p != null) {
+                    p.step(target.getName(), written, -1);
+                }
+            }
+        } catch (org.apache.commons.compress.PasswordRequiredException e) {
+            throw new ArchiveProblem(R.string.archive_encrypted, e);
+        } catch (IOException e) {
+            throw new ArchiveProblem(R.string.archive_damaged, e);
+        } finally {
+            if (sevenZ != null) {
+                try {
+                    sevenZ.close();
+                } catch (Throwable ignored) {
+                }
+            }
+        }
+        return written;
+    }
+
+    private static int extractTar(File archive, File destDir, Progress p, boolean gzip)
+            throws IOException, ArchiveProblem {
+        int written = 0;
+        byte[] buffer = new byte[64 * 1024];
+        InputStream raw = null;
+        org.apache.commons.compress.archivers.tar.TarArchiveInputStream tar = null;
+        try {
+            raw = new BufferedInputStream(new FileInputStream(archive));
+            InputStream body = gzip
+                    ? new org.apache.commons.compress.compressors.gzip.GzipCompressorInputStream(raw)
+                    : raw;
+            tar = new org.apache.commons.compress.archivers.tar.TarArchiveInputStream(body);
+            org.apache.commons.compress.archivers.tar.TarArchiveEntry entry;
+            while ((entry = tar.getNextEntry()) != null) {
+                if (p != null && p.cancelled()) {
+                    throw new Cancelled();
+                }
+                String entryName = entry.getName();
+                if (entryName == null) {
+                    continue;
+                }
+                File target = safeTarget(destDir, entryName);
+                if (entry.isDirectory()) {
+                    if (!target.exists()) {
+                        target.mkdirs();
+                    }
+                    continue;
+                }
+                writeEntry(tar, target, p, buffer);
+                written++;
+                if (p != null) {
+                    p.step(target.getName(), written, -1);
+                }
+            }
+        } catch (IOException e) {
+            throw new ArchiveProblem(R.string.archive_damaged, e);
+        } finally {
+            closeQuietly(tar);
+            if (tar == null) {
+                closeQuietly(raw);
+            }
+        }
+        return written;
+    }
+
+    private static int extractGzip(File archive, File destDir, Progress p)
+            throws IOException, ArchiveProblem {
+        String name = archive.getName();
+        String outName = name.substring(0, Math.max(1, name.length() - 3));
+        if (!outName.toLowerCase(Locale.US).endsWith(".tar")) {
+            outName = outName;
+        }
+        InputStream gz = null;
+        try {
+            gz = new org.apache.commons.compress.compressors.gzip.GzipCompressorInputStream(
+                    new BufferedInputStream(new FileInputStream(archive)));
+            File target = safeTarget(destDir, outName);
+            writeEntry(gz, target, p, new byte[64 * 1024]);
+            if (p != null) {
+                p.step(target.getName(), 1, -1);
+            }
+            return 1;
+        } catch (IOException e) {
+            throw new ArchiveProblem(R.string.archive_damaged, e);
+        } finally {
+            closeQuietly(gz);
+        }
+    }
+
     public static int unzip(File zipFile, File destDir, Progress p) throws IOException {
         int written = 0;
         ZipInputStream zip = null;

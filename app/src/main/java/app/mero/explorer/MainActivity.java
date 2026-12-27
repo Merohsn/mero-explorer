@@ -32,6 +32,7 @@ import android.widget.PopupMenu;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 
+import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.view.WindowCompat;
@@ -59,6 +60,10 @@ public class MainActivity extends AppCompatActivity {
     private final List<File> clipboard = new ArrayList<>();
 
     private File currentDir;
+    /** The folders he walked through, in order; the last one is the folder on screen. */
+    private final List<File> history = new ArrayList<>();
+    /** True when a category or the home screen opened this folder directly. */
+    private boolean openedFromOutside;
     private FileListAdapter adapter;
     private FileGridAdapter gridAdapter;
     private boolean selectionMode;
@@ -67,6 +72,8 @@ public class MainActivity extends AppCompatActivity {
     private int appliedAccent = -1;
     private boolean appliedDark;
     private boolean appliedAmoled;
+    private androidx.swiperefreshlayout.widget.SwipeRefreshLayout swipeList;
+    private androidx.swiperefreshlayout.widget.SwipeRefreshLayout swipeGrid;
 
     private LinearLayout root;
     private LinearLayout header;
@@ -135,6 +142,28 @@ public class MainActivity extends AppCompatActivity {
         btnMore = findViewById(R.id.btnMore);
         fab = findViewById(R.id.fab);
         loading = findViewById(R.id.loading);
+        swipeList = findViewById(R.id.swipeList);
+        swipeGrid = findViewById(R.id.swipeGrid);
+        tintRefresh(swipeList);
+        tintRefresh(swipeGrid);
+        View.OnClickListener refresh = new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                refreshFolder();
+            }
+        };
+        swipeList.setOnRefreshListener(new androidx.swiperefreshlayout.widget.SwipeRefreshLayout.OnRefreshListener() {
+            @Override
+            public void onRefresh() {
+                refreshFolder();
+            }
+        });
+        swipeGrid.setOnRefreshListener(new androidx.swiperefreshlayout.widget.SwipeRefreshLayout.OnRefreshListener() {
+            @Override
+            public void onRefresh() {
+                refreshFolder();
+            }
+        });
 
         Ui.applyBars(this, header, null, findViewById(R.id.content));
         applyColours();
@@ -186,9 +215,8 @@ public class MainActivity extends AppCompatActivity {
                     if (selectionMode) {
                         toggle(item);
                     } else if (item.file.isDirectory()) {
-                        currentDir = item.file;
                         selectedPaths.clear();
-                        showCurrent();
+                        enter(item.file);
                     } else {
                         openItem(item.file);
                     }
@@ -232,9 +260,8 @@ public class MainActivity extends AppCompatActivity {
                 if (selectionMode) {
                     toggle(item);
                 } else if (item.file.isDirectory()) {
-                    currentDir = item.file;
                     selectedPaths.clear();
-                    showCurrent();
+                    enter(item.file);
                 } else {
                     openItem(item.file);
                 }
@@ -244,6 +271,14 @@ public class MainActivity extends AppCompatActivity {
         btnBack.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
+                goUp();
+            }
+        });
+
+        // The phone's back gesture does exactly what the arrow does.
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
                 goUp();
             }
         });
@@ -274,11 +309,22 @@ public class MainActivity extends AppCompatActivity {
             if (path != null) {
                 currentDir = new File(path);
             }
+            ArrayList<String> stack = savedInstanceState.getStringArrayList("history");
+            if (stack != null) {
+                for (String step : stack) {
+                    history.add(new File(step));
+                }
+            }
+            openedFromOutside = savedInstanceState.getBoolean("outside", false);
         } else {
             String requested = getIntent() == null ? null : getIntent().getStringExtra("dir");
             if (requested != null) {
                 currentDir = new File(requested);
+                openedFromOutside = currentDir != null && !isVolumeRoot(currentDir);
             }
+        }
+        if (history.isEmpty() && currentDir != null) {
+            history.add(currentDir);
         }
         showCurrent();
     }
@@ -334,7 +380,12 @@ public class MainActivity extends AppCompatActivity {
         super.onNewIntent(intent);
         if (intent != null && intent.getStringExtra("dir") != null) {
             setIntent(intent);
+            history.clear();
             currentDir = new File(intent.getStringExtra("dir"));
+            if (currentDir != null) {
+                history.add(currentDir);
+                openedFromOutside = !isVolumeRoot(currentDir);
+            }
             exitSelection();
             showCurrent();
         }
@@ -346,6 +397,12 @@ public class MainActivity extends AppCompatActivity {
         if (currentDir != null) {
             outState.putString("dir", currentDir.getAbsolutePath());
         }
+        ArrayList<String> stack = new ArrayList<>();
+        for (File step : history) {
+            stack.add(step.getAbsolutePath());
+        }
+        outState.putStringArrayList("history", stack);
+        outState.putBoolean("outside", openedFromOutside);
     }
 
     @Override
@@ -377,6 +434,12 @@ public class MainActivity extends AppCompatActivity {
 
     private void applyViewMode() {
         boolean gridMode = Prefs.viewMode(this) == 1;
+        if (swipeGrid != null) {
+            swipeGrid.setVisibility(gridMode ? View.VISIBLE : View.GONE);
+        }
+        if (swipeList != null) {
+            swipeList.setVisibility(gridMode ? View.GONE : View.VISIBLE);
+        }
         grid.setVisibility(gridMode ? View.VISIBLE : View.GONE);
         list.setVisibility(gridMode ? View.GONE : View.VISIBLE);
         if (gridMode) {
@@ -514,10 +577,46 @@ public class MainActivity extends AppCompatActivity {
         updateHeader();
     }
 
+    private void tintRefresh(androidx.swiperefreshlayout.widget.SwipeRefreshLayout view) {
+        if (view == null) {
+            return;
+        }
+        view.setColorSchemeColors(Palette.accent(this));
+        view.setProgressBackgroundColorSchemeColor(Palette.surfaceHigh(this));
+    }
+
+    /** Pull down, or Refresh: read the folder again and drop what was remembered. */
+    private void refreshFolder() {
+        Listing.forget(currentDir == null ? null : currentDir.getAbsolutePath());
+        showCurrent();
+    }
+
+    private void stopRefreshing() {
+        if (swipeList != null) {
+            swipeList.setRefreshing(false);
+        }
+        if (swipeGrid != null) {
+            swipeGrid.setRefreshing(false);
+        }
+    }
+
     private void loadDir(final File dir) {
+        updateHeader();
+        List<Item> remembered = Listing.get(dir.getAbsolutePath());
+        if (remembered != null) {
+            // Already read this session: show it at once and let the pictures fill in behind.
+            stopRefreshing();
+            items.clear();
+            items.addAll(remembered);
+            setSelectionMode(selectionMode);
+            notifyBoth();
+            loading.setVisibility(View.GONE);
+            applyViewMode();
+            empty.setVisibility(items.isEmpty() ? View.VISIBLE : View.GONE);
+            return;
+        }
         loading.setVisibility(View.VISIBLE);
         empty.setVisibility(View.GONE);
-        updateHeader();
         new Thread(new Runnable() {
             @Override
             public void run() {
@@ -537,6 +636,7 @@ public class MainActivity extends AppCompatActivity {
                     Collections.sort(loaded, Sorter.comparator(
                             Prefs.sortKey(MainActivity.this),
                             Prefs.sortAscending(MainActivity.this)));
+                    Listing.put(dir.getAbsolutePath(), loaded);
                 } catch (Throwable t) {
                     failure = t.getMessage();
                 }
@@ -547,6 +647,7 @@ public class MainActivity extends AppCompatActivity {
                         if (isFinishing()) {
                             return;
                         }
+                        stopRefreshing();
                         items.clear();
                         items.addAll(loaded);
                         setSelectionMode(selectionMode);
@@ -614,23 +715,45 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
+    /** Opens a folder and remembers the step, so back walks the tree he actually walked. */
+    private void enter(File dir) {
+        if (dir == null) {
+            return;
+        }
+        if (history.isEmpty() || !history.get(history.size() - 1).getAbsolutePath()
+                .equals(dir.getAbsolutePath())) {
+            history.add(dir);
+        }
+        currentDir = dir;
+        showCurrent();
+    }
+
     private void goUp() {
         if (selectionMode) {
             exitSelection();
             return;
         }
-        if (currentDir == null) {
-            finish();
-            return;
-        }
-        if (isVolumeRoot(currentDir)) {
-            currentDir = null;
+        if (history.size() > 1) {
+            history.remove(history.size() - 1);
+            currentDir = history.get(history.size() - 1);
             showCurrent();
             return;
         }
-        File parent = currentDir.getParentFile();
-        currentDir = parent;
-        showCurrent();
+        if (history.size() == 1) {
+            File only = history.get(0);
+            if (openedFromOutside) {
+                // He came from a category or the home screen: back returns him there, not to the root.
+                finish();
+                return;
+            }
+            if (isVolumeRoot(only)) {
+                history.clear();
+                currentDir = null;
+                showCurrent();
+                return;
+            }
+        }
+        finish();
     }
 
     // ---------------------------------------------------------------- selection
@@ -689,6 +812,7 @@ public class MainActivity extends AppCompatActivity {
                 }
                 try {
                     if (target.createNewFile()) {
+                        Listing.forget(currentDir.getAbsolutePath());
                         showCurrent();
                     } else {
                         Ui.toast(MainActivity.this, getString(R.string.failed));
@@ -743,9 +867,8 @@ public class MainActivity extends AppCompatActivity {
         }
         File file = files.get(0);
         if (file.isDirectory()) {
-            currentDir = file;
             exitSelection();
-            showCurrent();
+            enter(file);
         } else {
             Ui.openFile(this, file);
         }
@@ -764,7 +887,7 @@ public class MainActivity extends AppCompatActivity {
         final boolean dir = item.file.isDirectory();
         final String lower = item.file.getName().toLowerCase(Locale.US);
         final boolean apk = !dir && lower.endsWith(".apk");
-        final boolean archive = !dir && lower.endsWith(".zip");
+        final boolean archive = !dir && Fs.isArchive(lower);
         PopupMenu menu = new PopupMenu(this, anchor);
         int order = 0;
         if (apk) {
@@ -785,7 +908,7 @@ public class MainActivity extends AppCompatActivity {
         menu.getMenu().add(0, 8, order++, R.string.action_delete);
         menu.getMenu().add(0, 9, order++, R.string.action_zip);
         if (archive) {
-            menu.getMenu().add(0, 12, order++, R.string.action_unzip);
+            menu.getMenu().add(0, 12, order++, R.string.action_extract);
         }
         if (!dir) {
             menu.getMenu().add(0, 10, order++, R.string.action_share);
@@ -805,12 +928,11 @@ public class MainActivity extends AppCompatActivity {
                         Actions.openAs(MainActivity.this, item.file);
                         return true;
                     case 2:
-                        Ui.openWith(MainActivity.this, item.file);
+                        OpenWithSheet.show(MainActivity.this, item.file, true);
                         return true;
                     case 3:
-                        currentDir = item.file;
                         exitSelection();
-                        showCurrent();
+                        enter(item.file);
                         return true;
                     case 4:
                         Actions.info(MainActivity.this, item.file);
@@ -843,7 +965,7 @@ public class MainActivity extends AppCompatActivity {
                         return true;
                     case 12:
                         selectSingle(item);
-                        unzipSelection();
+                        extractSelection();
                         return true;
                     case 13:
                         selectSingle(item);
@@ -947,7 +1069,7 @@ public class MainActivity extends AppCompatActivity {
             menu.getMenu().add(0, 34, order++, R.string.action_delete);
             menu.getMenu().add(0, 35, order++, R.string.action_rename);
             menu.getMenu().add(0, 36, order++, R.string.action_zip);
-            menu.getMenu().add(0, 37, order++, R.string.action_unzip);
+            menu.getMenu().add(0, 37, order++, R.string.action_extract);
             menu.getMenu().add(0, 38, order++, R.string.menu_select_all);
             menu.getMenu().add(0, 39, order++, R.string.menu_clear_selection);
             menu.getMenu().add(0, 40, order, R.string.action_search);
@@ -1054,7 +1176,7 @@ public class MainActivity extends AppCompatActivity {
                         zipSelection();
                         return true;
                     case 37:
-                        unzipSelection();
+                        extractSelection();
                         return true;
                     case 38:
                         selectAll();
@@ -1111,9 +1233,8 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
         if (item.file.isDirectory()) {
-            currentDir = item.file;
             selectedPaths.clear();
-            showCurrent();
+            enter(item.file);
         } else {
             openItem(item.file);
         }
@@ -1121,9 +1242,8 @@ public class MainActivity extends AppCompatActivity {
 
     private void openItem(final File file) {
         if (file.isDirectory()) {
-            currentDir = file;
             selectedPaths.clear();
-            showCurrent();
+            enter(file);
             return;
         }
         // A tap asks who opens it; it never decides for him.
@@ -1173,6 +1293,7 @@ public class MainActivity extends AppCompatActivity {
                     return;
                 }
                 if (target.mkdirs()) {
+                    Listing.forget(currentDir.getAbsolutePath());
                     loadDir(currentDir);
                 } else {
                     Ui.toast(MainActivity.this, getString(R.string.failed));
@@ -1352,39 +1473,73 @@ public class MainActivity extends AppCompatActivity {
         });
     }
 
-    private void unzipSelection() {
+    private void extractSelection() {
         List<File> files = selectedFiles();
         if (files.size() != 1 || currentDir == null) {
             Ui.toast(this, getString(R.string.nothing_selected));
             return;
         }
         final File archive = files.get(0);
-        if (!archive.isFile() || !archive.getName().toLowerCase().endsWith(".zip")) {
+        if (!archive.isFile() || !Fs.isArchive(archive.getName())) {
             Ui.toast(this, getString(R.string.nothing_selected));
             return;
         }
         new AlertDialog.Builder(this)
-                .setTitle(R.string.confirm_unzip_title)
-                .setMessage(getString(R.string.confirm_unzip_body, archive.getName()))
-                .setNegativeButton(R.string.btn_cancel, null)
-                .setPositiveButton(R.string.btn_ok, new DialogInterface.OnClickListener() {
+                .setTitle(R.string.action_extract)
+                .setItems(new String[]{getString(R.string.extract_here),
+                        getString(R.string.extract_into)}, new DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(DialogInterface dialog, int which) {
-                        final File dir = currentDir;
-                        runOp(R.string.op_unzip_title, new Op() {
-                            @Override
-                            public void run(Fs.Progress progress) throws Exception {
-                                Fs.unzip(archive, dir, progress);
+                        if (which == 0) {
+                            extractInto(archive, currentDir);
+                        } else {
+                            String base = archive.getName();
+                            int dot = base.lastIndexOf('.');
+                            if (dot > 0) {
+                                base = base.substring(0, dot);
                             }
-                        }, new Runnable() {
-                            @Override
-                            public void run() {
-                                exitSelection();
-                            }
-                        });
+                            askName(R.string.dialog_folder_name, base, R.string.btn_create,
+                                    new NameCallback() {
+                                        @Override
+                                        public void onName(String name) {
+                                            if (!validName(name)) {
+                                                return;
+                                            }
+                                            File target = new File(currentDir, name);
+                                            if (target.exists()) {
+                                                Ui.toast(MainActivity.this,
+                                                        getString(R.string.name_in_use));
+                                                return;
+                                            }
+                                            extractInto(archive, target);
+                                        }
+                                    });
+                        }
                     }
                 })
+                .setNegativeButton(R.string.btn_cancel, null)
                 .show();
+    }
+
+    private void extractInto(final File archive, final File target) {
+        runOp(R.string.op_extract_title, new Op() {
+            @Override
+            public void run(Fs.Progress progress) throws Exception {
+                if (!target.exists() && !target.mkdirs()) {
+                    throw new Exception(getString(R.string.failed));
+                }
+                try {
+                    Fs.extract(archive, target, progress);
+                } catch (Fs.ArchiveProblem problem) {
+                    throw new Exception(getString(problem.messageRes));
+                }
+            }
+        }, new Runnable() {
+            @Override
+            public void run() {
+                exitSelection();
+            }
+        });
     }
 
     private void askName(int titleRes, String initial, int positiveRes, final NameCallback callback) {
@@ -1600,6 +1755,8 @@ public class MainActivity extends AppCompatActivity {
                         if (after != null) {
                             after.run();
                         }
+                        // Something on disk changed: what was remembered about it is stale.
+                        Listing.clear();
                         showCurrent();
                         if (wasCancelled) {
                             Ui.toast(MainActivity.this, getString(R.string.cancelled));

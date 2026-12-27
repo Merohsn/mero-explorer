@@ -68,97 +68,9 @@ public final class Ui {
         openWith(activity, file);
     }
 
-    /**
-     * A tap on a file asks who opens it: this app's viewer, any app on the phone that takes the
-     * type, or Open As. Nothing is guessed on the user's behalf.
-     */
+    /** A tap on a file asks who opens it: the rounded Open with card. */
     public static void openSheet(final android.app.Activity activity, final File file) {
-        if (file == null || !file.exists()) {
-            toast(activity, activity.getString(R.string.nothing_to_open));
-            return;
-        }
-        Prefs.addRecent(activity, file.getAbsolutePath());
-        final java.util.List<String> labels = new java.util.ArrayList<>();
-        final java.util.List<Runnable> actions = new java.util.ArrayList<>();
-
-        if (file.getName().toLowerCase(java.util.Locale.US).endsWith(".apk")) {
-            labels.add(activity.getString(R.string.action_install));
-            actions.add(new Runnable() {
-                @Override
-                public void run() {
-                    install(activity, file);
-                }
-            });
-        }
-        if (Prefs.inAppViewers(activity) && canView(file)) {
-            labels.add(activity.getString(R.string.open_in_mero));
-            actions.add(new Runnable() {
-                @Override
-                public void run() {
-                    Intent intent = new Intent(activity, ViewerActivity.class);
-                    intent.putExtra(ViewerActivity.EXTRA_PATH, file.getAbsolutePath());
-                    try {
-                        activity.startActivity(intent);
-                    } catch (Exception e) {
-                        toast(activity, activity.getString(R.string.nothing_to_open));
-                    }
-                }
-            });
-        }
-
-        Intent probe = new Intent(Intent.ACTION_VIEW);
-        probe.setDataAndType(ExplorerProvider.uriFor(file), Fs.mimeOf(file));
-        probe.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        java.util.List<android.content.pm.ResolveInfo> found;
-        try {
-            found = activity.getPackageManager().queryIntentActivities(probe, 0);
-        } catch (Throwable broken) {
-            found = new java.util.ArrayList<>();
-        }
-        int shown = 0;
-        for (final android.content.pm.ResolveInfo info : found) {
-            if (shown >= 6 || info.activityInfo == null) {
-                break;
-            }
-            CharSequence label = info.loadLabel(activity.getPackageManager());
-            labels.add(label == null ? info.activityInfo.packageName : label.toString());
-            actions.add(new Runnable() {
-                @Override
-                public void run() {
-                    Intent intent = new Intent(Intent.ACTION_VIEW);
-                    intent.setDataAndType(ExplorerProvider.uriFor(file), Fs.mimeOf(file));
-                    intent.setPackage(info.activityInfo.packageName);
-                    intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                    try {
-                        activity.startActivity(intent);
-                    } catch (Exception e) {
-                        toast(activity, activity.getString(R.string.nothing_to_open));
-                    }
-                }
-            });
-            shown++;
-        }
-
-        labels.add(activity.getString(R.string.action_open_as));
-        actions.add(new Runnable() {
-            @Override
-            public void run() {
-                Actions.openAs(activity, file);
-            }
-        });
-
-        new androidx.appcompat.app.AlertDialog.Builder(activity)
-                .setTitle(file.getName())
-                .setItems(labels.toArray(new String[0]), new android.content.DialogInterface.OnClickListener() {
-                    @Override
-                    public void onClick(android.content.DialogInterface dialog, int which) {
-                        if (which >= 0 && which < actions.size()) {
-                            actions.get(which).run();
-                        }
-                    }
-                })
-                .setNegativeButton(R.string.btn_cancel, null)
-                .show();
+        OpenWithSheet.show(activity, file, false);
     }
 
     /** The system route: whichever app on the phone handles this type. */

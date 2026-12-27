@@ -215,4 +215,14 @@
     <string name="page_label">صفحة %1$d</string>
     <string name="open_in_mero">افتح داخل مستكشف ميرو</string>
     <string name="open_with_sheet">افتح بواسطة</string>
+    <string name="action_extract">استخراج</string>
+    <string name="extract_here">استخراج هنا</string>
+    <string name="extract_into">استخراج داخل مجلد جديد</string>
+    <string name="op_extract_title">جارٍ الاستخراج</string>
+    <string name="dialog_folder_name">اسم المجلد</string>
+    <string name="archive_encrypted">هذا الأرشيف محمي بكلمة سر.</string>
+    <string name="archive_damaged">هذا الأرشيف تالف ولا يمكن قراءته.</string>
+    <string name="archive_unsupported">نوع الأرشيف هذا غير مدعوم.</string>
+    <string name="btn_always">دائمًا</string>
+    <string name="btn_once">مرة واحدة</string>
 </resources>

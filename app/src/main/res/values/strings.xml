@@ -226,4 +226,14 @@
     <string name="page_label">Page %1$d</string>
     <string name="open_in_mero">Open in Mero Explorer</string>
     <string name="open_with_sheet">Open with</string>
+    <string name="action_extract">Extract</string>
+    <string name="extract_here">Extract here</string>
+    <string name="extract_into">Extract into a new folder</string>
+    <string name="op_extract_title">Extracting</string>
+    <string name="dialog_folder_name">Folder name</string>
+    <string name="archive_encrypted">This archive is locked with a password.</string>
+    <string name="archive_damaged">This archive is damaged and could not be read.</string>
+    <string name="archive_unsupported">This archive type is not supported.</string>
+    <string name="btn_always">Always</string>
+    <string name="btn_once">Once</string>
 </resources>

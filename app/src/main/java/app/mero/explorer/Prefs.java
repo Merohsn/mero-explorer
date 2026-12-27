@@ -38,6 +38,15 @@ public final class Prefs {
         p(context).edit().putInt("accent", index).apply();
     }
 
+    /** The app he told us to always use for a type: a package name, "" for install, null for ours. */
+    public static String opener(Context context, String extension) {
+        return p(context).getString("opener:" + extension, null);
+    }
+
+    public static void setOpener(Context context, String extension, String opener) {
+        p(context).edit().putString("opener:" + extension, opener).apply();
+    }
+
     public static boolean amoled(Context context) {
         return p(context).getBoolean("amoled", false);
     }

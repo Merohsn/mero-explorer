@@ -103,27 +103,39 @@
         android:layout_height="0dp"
         android:layout_weight="1">
 
-        <ListView
-            android:id="@+id/list"
+        <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+            android:id="@+id/swipeList"
             android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:divider="@null"
-            android:dividerHeight="0dp"
-            android:paddingBottom="96dp"
-            android:clipToPadding="false" />
+            android:layout_height="match_parent">
 
-        <GridView
-            android:id="@+id/grid"
+            <ListView
+                android:id="@+id/list"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:divider="@null"
+                android:dividerHeight="0dp"
+                android:paddingBottom="96dp"
+                android:clipToPadding="false" />
+        </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
+
+        <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+            android:id="@+id/swipeGrid"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:numColumns="auto_fit"
-            android:columnWidth="104dp"
-            android:horizontalSpacing="4dp"
-            android:verticalSpacing="8dp"
-            android:padding="8dp"
-            android:paddingBottom="96dp"
-            android:clipToPadding="false"
-            android:visibility="gone" />
+            android:visibility="gone">
+
+            <GridView
+                android:id="@+id/grid"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:numColumns="auto_fit"
+                android:columnWidth="104dp"
+                android:horizontalSpacing="4dp"
+                android:verticalSpacing="8dp"
+                android:padding="8dp"
+                android:paddingBottom="96dp"
+                android:clipToPadding="false" />
+        </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
 
         <TextView
             android:id="@+id/empty"
