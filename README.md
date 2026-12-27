@@ -11,8 +11,15 @@ This is the first milestone: a working file browser, not a feature list.
 - Storage roots (internal storage, SD card) and browsing of any folder
 - Opens files with whichever app handles the type, through its own read-only content provider
 - Copy, cut, move, delete (into a real recycle bin), rename, new folder
-- Row menu on every file and folder: Open, Copy, Cut, Move, Rename, Delete, Zip, Unzip, Bookmark,
-  Open with, and Install for an APK
+- Header menu: Grid view or List view, Sort by (name, size, date, type, either way), Select all,
+  Refresh, hidden files, Bookmark this folder, Settings, About
+- Row menu on every file and folder, in this order: files get Open As, Open With, Info, Rename,
+  Copy, Cut, Delete, Compress, Share; folders get Jump to, Info, Copy, Cut, Delete, Share, Bookmark.
+  An APK also gets Install. Transfer and Auto backup are not built.
+- Grid view with thumbnails and, under each folder tile, its item count
+- Info shows the real facts: path, type, size, dates, item count, and for an APK the package,
+  version code and whether it is installed
+- Share through the system sheet; a folder is zipped into the cache first
 - Picture thumbnails and video frames in the lists, cached in memory and on disk
 - Small viewers inside the app: text (selectable), pictures, audio with play and seek, video with the
   system player, and PDF pages rendered by PdfRenderer

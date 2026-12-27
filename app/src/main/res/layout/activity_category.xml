@@ -28,6 +28,18 @@
             android:divider="@null"
             android:dividerHeight="0dp" />
 
+        <GridView
+            android:id="@+id/categoryGrid"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:numColumns="auto_fit"
+            android:columnWidth="104dp"
+            android:horizontalSpacing="4dp"
+            android:verticalSpacing="8dp"
+            android:padding="8dp"
+            android:clipToPadding="false"
+            android:visibility="gone" />
+
         <ProgressBar
             android:id="@+id/categoryProgress"
             android:layout_width="wrap_content"

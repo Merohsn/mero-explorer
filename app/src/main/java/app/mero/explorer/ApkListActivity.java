@@ -80,6 +80,16 @@ public class ApkListActivity extends AppCompatActivity {
         root.addView(scroller, 1);
         buildChips();
 
+        ImageButton more = findViewById(R.id.btnSimpleMore);
+        more.setVisibility(View.VISIBLE);
+        more.setColorFilter(Palette.text(this));
+        more.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showMenu(v);
+            }
+        });
+
         applyColours();
 
         adapter = new ApkAdapter();
@@ -183,11 +193,67 @@ public class ApkListActivity extends AppCompatActivity {
                         progress.setVisibility(View.GONE);
                         all.clear();
                         all.addAll(result);
+                        sortAll();
                         applyFilters();
                     }
                 });
             }
         }).start();
+    }
+
+    private void showMenu(View anchor) {
+        PopupMenu menu = new PopupMenu(this, anchor);
+        menu.getMenu().add(0, 1, 0, R.string.menu_sort);
+        menu.getMenu().add(0, 2, 1, R.string.menu_settings);
+        menu.getMenu().add(0, 3, 2, R.string.menu_about);
+        menu.setOnMenuItemClickListener(new PopupMenu.OnMenuItemClickListener() {
+            @Override
+            public boolean onMenuItemClick(android.view.MenuItem item) {
+                switch (item.getItemId()) {
+                    case 1:
+                        Actions.sortDialog(ApkListActivity.this, new Runnable() {
+                            @Override
+                            public void run() {
+                                sortAll();
+                                applyFilters();
+                            }
+                        });
+                        return true;
+                    case 2:
+                        startActivity(new Intent(ApkListActivity.this, SettingsActivity.class));
+                        return true;
+                    case 3:
+                        startActivity(new Intent(ApkListActivity.this, AboutActivity.class));
+                        return true;
+                    default:
+                        return false;
+                }
+            }
+        });
+        menu.show();
+    }
+
+    private void sortAll() {
+        final int key = Prefs.sortKey(this);
+        final boolean ascending = Prefs.sortAscending(this);
+        java.util.Collections.sort(all, new java.util.Comparator<Apk>() {
+            @Override
+            public int compare(Apk a, Apk b) {
+                int result;
+                switch (key) {
+                    case Sorter.SIZE:
+                        result = Long.compare(a.file.length(), b.file.length());
+                        break;
+                    case Sorter.DATE:
+                        result = Long.compare(a.file.lastModified(), b.file.lastModified());
+                        break;
+                    default:
+                        result = a.file.getName().compareToIgnoreCase(b.file.getName());
+                        break;
+                }
+                return ascending ? result : -result;
+            }
+        });
     }
 
     private void applyFilters() {
@@ -230,8 +296,11 @@ public class ApkListActivity extends AppCompatActivity {
     private void showMenu(View anchor, final Apk apk) {
         PopupMenu menu = new PopupMenu(this, anchor);
         menu.getMenu().add(0, 1, 0, R.string.action_install);
-        menu.getMenu().add(0, 2, 1, R.string.action_open_with);
-        menu.getMenu().add(0, 3, 2, R.string.action_rename);
+        menu.getMenu().add(0, 4, 1, R.string.action_open_as);
+        menu.getMenu().add(0, 2, 2, R.string.action_open_with);
+        menu.getMenu().add(0, 5, 3, R.string.action_info);
+        menu.getMenu().add(0, 3, 4, R.string.action_rename);
+        menu.getMenu().add(0, 6, 5, R.string.action_share);
         menu.setOnMenuItemClickListener(new PopupMenu.OnMenuItemClickListener() {
             @Override
             public boolean onMenuItemClick(android.view.MenuItem item) {
@@ -245,6 +314,15 @@ public class ApkListActivity extends AppCompatActivity {
                     case 3:
                         startActivity(new Intent(ApkListActivity.this, MainActivity.class)
                                 .putExtra("dir", apk.file.getParent()));
+                        return true;
+                    case 4:
+                        Actions.openAs(ApkListActivity.this, apk.file);
+                        return true;
+                    case 5:
+                        Actions.info(ApkListActivity.this, apk.file);
+                        return true;
+                    case 6:
+                        Actions.share(ApkListActivity.this, apk.file);
                         return true;
                     default:
                         return false;

@@ -20,6 +20,7 @@ import android.view.ViewGroup;
 import android.widget.AdapterView;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.GridView;
 import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.ListView;
@@ -54,6 +55,7 @@ public class MainActivity extends AppCompatActivity {
 
     private File currentDir;
     private FileListAdapter adapter;
+    private FileGridAdapter gridAdapter;
     private boolean selectionMode;
     private int pasteMode = PASTE_NONE;
     private int appliedAccent = -1;
@@ -64,6 +66,7 @@ public class MainActivity extends AppCompatActivity {
     private LinearLayout bar;
     private LinearLayout banner;
     private ListView list;
+    private GridView grid;
     private TextView empty;
     private TextView txtTitle;
     private TextView txtSub;
@@ -115,6 +118,7 @@ public class MainActivity extends AppCompatActivity {
         bar = findViewById(R.id.bar);
         banner = findViewById(R.id.banner);
         list = findViewById(R.id.list);
+        grid = findViewById(R.id.grid);
         empty = findViewById(R.id.empty);
         txtTitle = findViewById(R.id.txtTitle);
         txtSub = findViewById(R.id.txtSub);
@@ -137,6 +141,44 @@ public class MainActivity extends AppCompatActivity {
             }
         });
         list.setAdapter(adapter);
+
+        gridAdapter = new FileGridAdapter(this, items, selectedPaths);
+        gridAdapter.setRowMenuListener(new FileListAdapter.RowMenuListener() {
+            @Override
+            public void onRowMenu(Item item, View anchor) {
+                showRowMenu(item, anchor);
+            }
+        });
+        grid.setAdapter(gridAdapter);
+        grid.setOnItemClickListener(new AdapterView.OnItemClickListener() {
+            @Override
+            public void onItemClick(AdapterView<?> parent, View view, int position, long id) {
+                if (position >= 0 && position < items.size()) {
+                    Item item = items.get(position);
+                    if (selectionMode) {
+                        toggle(item);
+                    } else if (item.file.isDirectory()) {
+                        currentDir = item.file;
+                        selectedPaths.clear();
+                        showCurrent();
+                    } else {
+                        openItem(item.file);
+                    }
+                }
+            }
+        });
+        grid.setOnItemLongClickListener(new AdapterView.OnItemLongClickListener() {
+            @Override
+            public boolean onItemLongClick(AdapterView<?> parent, View view, int position, long id) {
+                if (position < 0 || position >= items.size()) {
+                    return false;
+                }
+                selectionMode = true;
+                setSelectionMode(true);
+                toggle(items.get(position));
+                return true;
+            }
+        });
 
         list.setOnItemClickListener(new AdapterView.OnItemClickListener() {
             @Override
@@ -164,7 +206,7 @@ public class MainActivity extends AppCompatActivity {
                     return false;
                 }
                 selectionMode = true;
-                adapter.setSelectionMode(true);
+                setSelectionMode(true);
                 toggle(items.get(position));
                 return true;
             }
@@ -282,6 +324,32 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
+    private void notifyBoth() {
+        adapter.notifyDataSetChanged();
+        if (gridAdapter != null) {
+            gridAdapter.notifyDataSetChanged();
+        }
+    }
+
+    private void setSelectionMode(boolean mode) {
+        adapter.setSelectionMode(mode);
+        if (gridAdapter != null) {
+            gridAdapter.setSelectionMode(mode);
+        }
+    }
+
+    private void applyViewMode() {
+        boolean gridMode = Prefs.viewMode(this) == 1;
+        grid.setVisibility(gridMode ? View.VISIBLE : View.GONE);
+        list.setVisibility(gridMode ? View.GONE : View.VISIBLE);
+        if (gridMode) {
+            gridAdapter.setSelectionMode(selectionMode);
+            gridAdapter.notifyDataSetChanged();
+        }
+        empty.setVisibility(items.isEmpty() && banner.getVisibility() != View.VISIBLE
+                ? View.VISIBLE : View.GONE);
+    }
+
     // ---------------------------------------------------------------- colours
 
     private void applyColours() {
@@ -367,9 +435,9 @@ public class MainActivity extends AppCompatActivity {
             banner.setVisibility(View.VISIBLE);
             banner.setBackgroundColor(Palette.surfaceStrong(this));
             items.clear();
-            adapter.notifyDataSetChanged();
+            notifyBoth();
             loading.setVisibility(View.GONE);
-            list.setVisibility(View.VISIBLE);
+            applyViewMode();
             empty.setVisibility(View.GONE);
             updateHeader();
             return;
@@ -397,9 +465,9 @@ public class MainActivity extends AppCompatActivity {
         }
         items.clear();
         items.addAll(roots);
-        adapter.setSelectionMode(selectionMode);
-        adapter.notifyDataSetChanged();
-        list.setVisibility(View.VISIBLE);
+        setSelectionMode(selectionMode);
+        notifyBoth();
+        applyViewMode();
         loading.setVisibility(View.GONE);
         empty.setVisibility(items.isEmpty() ? View.VISIBLE : View.GONE);
         updateHeader();
@@ -425,7 +493,9 @@ public class MainActivity extends AppCompatActivity {
                             loaded.add(new Item(child));
                         }
                     }
-                    Collections.sort(loaded, SORT);
+                    Collections.sort(loaded, Sorter.comparator(
+                            Prefs.sortKey(MainActivity.this),
+                            Prefs.sortAscending(MainActivity.this)));
                 } catch (Throwable t) {
                     failure = t.getMessage();
                 }
@@ -438,10 +508,10 @@ public class MainActivity extends AppCompatActivity {
                         }
                         items.clear();
                         items.addAll(loaded);
-                        adapter.setSelectionMode(selectionMode);
-                        adapter.notifyDataSetChanged();
+                        setSelectionMode(selectionMode);
+                        notifyBoth();
                         loading.setVisibility(View.GONE);
-                        list.setVisibility(View.VISIBLE);
+                        applyViewMode();
                         empty.setVisibility(items.isEmpty() ? View.VISIBLE : View.GONE);
                         updateHeader();
                         if (error != null) {
@@ -534,16 +604,16 @@ public class MainActivity extends AppCompatActivity {
         if (selectedPaths.isEmpty()) {
             selectionMode = false;
         }
-        adapter.setSelectionMode(selectionMode);
-        adapter.notifyDataSetChanged();
+        setSelectionMode(selectionMode);
+        notifyBoth();
         updateHeader();
     }
 
     private void exitSelection() {
         selectionMode = false;
         selectedPaths.clear();
-        adapter.setSelectionMode(false);
-        adapter.notifyDataSetChanged();
+        setSelectionMode(false);
+        notifyBoth();
         updateHeader();
     }
 
@@ -687,55 +757,58 @@ public class MainActivity extends AppCompatActivity {
         selectionMode = true;
         selectedPaths.clear();
         selectedPaths.add(item.path());
-        adapter.setSelectionMode(true);
-        adapter.notifyDataSetChanged();
+        setSelectionMode(true);
+        notifyBoth();
         updateHeader();
     }
 
     private void showRowMenu(final Item item, View anchor) {
+        final boolean dir = item.file.isDirectory();
+        final boolean apk = !dir && item.file.getName().toLowerCase().endsWith(".apk");
         PopupMenu menu = new PopupMenu(this, anchor);
-        menu.getMenu().add(0, 1, 0, R.string.action_open);
-        menu.getMenu().add(0, 2, 1, R.string.action_copy);
-        menu.getMenu().add(0, 3, 2, R.string.action_cut);
-        menu.getMenu().add(0, 4, 3, R.string.action_move);
-        menu.getMenu().add(0, 5, 4, R.string.action_rename);
-        menu.getMenu().add(0, 6, 5, R.string.action_delete);
-        menu.getMenu().add(0, 7, 6, R.string.action_zip);
-        String lower = item.file.getName().toLowerCase();
-        if (item.file.isFile()) {
-            menu.getMenu().add(0, 11, 7, R.string.action_open_with);
+        int order = 0;
+        if (apk) {
+            menu.getMenu().add(0, 20, order++, R.string.action_install);
         }
-        if (item.file.isFile() && lower.endsWith(".apk")) {
-            menu.getMenu().add(0, 10, 8, R.string.action_install);
+        if (dir) {
+            menu.getMenu().add(0, 3, order++, R.string.action_jump_to);
+        } else {
+            menu.getMenu().add(0, 1, order++, R.string.action_open_as);
+            menu.getMenu().add(0, 2, order++, R.string.action_open_with);
         }
-        if (item.file.isFile() && lower.endsWith(".zip")) {
-            menu.getMenu().add(0, 8, 7, R.string.action_unzip);
+        menu.getMenu().add(0, 4, order++, R.string.action_info);
+        if (!dir) {
+            menu.getMenu().add(0, 5, order++, R.string.action_rename);
         }
-        if (item.file.isDirectory()) {
+        menu.getMenu().add(0, 6, order++, R.string.action_copy);
+        menu.getMenu().add(0, 7, order++, R.string.action_cut);
+        menu.getMenu().add(0, 8, order++, R.string.action_delete);
+        if (!dir) {
+            menu.getMenu().add(0, 9, order++, R.string.action_compress);
+        }
+        menu.getMenu().add(0, 10, order++, R.string.action_share);
+        if (dir) {
             boolean saved = Prefs.bookmarks(this).contains(item.path());
-            menu.getMenu().add(0, 9, 8, saved ? R.string.menu_bookmark_remove : R.string.menu_bookmark_add);
+            menu.getMenu().add(0, 11, order, saved
+                    ? R.string.menu_bookmark_remove : R.string.menu_bookmark_add);
         }
         menu.setOnMenuItemClickListener(new PopupMenu.OnMenuItemClickListener() {
             @Override
             public boolean onMenuItemClick(MenuItem choice) {
                 switch (choice.getItemId()) {
                     case 1:
-                        if (item.file.isDirectory()) {
-                            currentDir = item.file;
-                            exitSelection();
-                            showCurrent();
-                        } else {
-                            Ui.openFile(MainActivity.this, item.file);
-                        }
+                        Actions.openAs(MainActivity.this, item.file);
                         return true;
                     case 2:
-                        selectSingle(item);
-                        startPaste(PASTE_COPY);
+                        Ui.openWith(MainActivity.this, item.file);
                         return true;
                     case 3:
+                        currentDir = item.file;
+                        exitSelection();
+                        showCurrent();
+                        return true;
                     case 4:
-                        selectSingle(item);
-                        startPaste(PASTE_MOVE);
+                        Actions.info(MainActivity.this, item.file);
                         return true;
                     case 5:
                         selectSingle(item);
@@ -743,28 +816,32 @@ public class MainActivity extends AppCompatActivity {
                         return true;
                     case 6:
                         selectSingle(item);
-                        confirmDelete();
+                        startPaste(PASTE_COPY);
                         return true;
                     case 7:
                         selectSingle(item);
-                        zipSelection();
+                        startPaste(PASTE_MOVE);
                         return true;
                     case 8:
                         selectSingle(item);
-                        unzipSelection();
-                        return true;
-                    case 10:
-                        Ui.install(MainActivity.this, item.file);
-                        return true;
-                    case 11:
-                        Ui.openWith(MainActivity.this, item.file);
+                        confirmDelete();
                         return true;
                     case 9:
+                        selectSingle(item);
+                        zipSelection();
+                        return true;
+                    case 10:
+                        Actions.share(MainActivity.this, item.file);
+                        return true;
+                    case 11:
                         if (Prefs.bookmarks(MainActivity.this).contains(item.path())) {
                             Prefs.removeBookmark(MainActivity.this, item.path());
                         } else {
                             Prefs.addBookmark(MainActivity.this, item.path());
                         }
+                        return true;
+                    case 20:
+                        Ui.install(MainActivity.this, item.file);
                         return true;
                     default:
                         return false;
@@ -776,20 +853,34 @@ public class MainActivity extends AppCompatActivity {
 
     private void showMenu(View anchor) {
         PopupMenu menu = new PopupMenu(this, anchor);
-        menu.getMenu().add(0, 1, 0, R.string.menu_select_all);
-        menu.getMenu().add(0, 2, 1, R.string.menu_refresh);
-        menu.getMenu().add(0, 3, 2, Prefs.showHidden(this)
+        menu.getMenu().add(0, 20, 0, Prefs.viewMode(this) == 1 ? R.string.menu_list : R.string.menu_grid);
+        menu.getMenu().add(0, 21, 1, R.string.menu_sort);
+        menu.getMenu().add(0, 1, 2, R.string.menu_select_all);
+        menu.getMenu().add(0, 2, 3, R.string.menu_refresh);
+        menu.getMenu().add(0, 3, 4, Prefs.showHidden(this)
                 ? R.string.menu_hidden_hide : R.string.menu_hidden_show);
-        menu.getMenu().add(0, 4, 3, R.string.menu_settings);
-        menu.getMenu().add(0, 5, 4, R.string.menu_about);
+        menu.getMenu().add(0, 4, 5, R.string.menu_settings);
+        menu.getMenu().add(0, 5, 6, R.string.menu_about);
         if (currentDir != null) {
             boolean saved = Prefs.bookmarks(this).contains(currentDir.getAbsolutePath());
-            menu.getMenu().add(0, 6, 5, saved ? R.string.menu_bookmark_remove : R.string.menu_bookmark_add);
+            menu.getMenu().add(0, 6, 7, saved ? R.string.menu_bookmark_remove : R.string.menu_bookmark_add);
         }
         menu.setOnMenuItemClickListener(new PopupMenu.OnMenuItemClickListener() {
             @Override
             public boolean onMenuItemClick(MenuItem item) {
                 switch (item.getItemId()) {
+                    case 20:
+                        Prefs.setViewMode(MainActivity.this, Prefs.viewMode(MainActivity.this) == 1 ? 0 : 1);
+                        applyViewMode();
+                        return true;
+                    case 21:
+                        Actions.sortDialog(MainActivity.this, new Runnable() {
+                            @Override
+                            public void run() {
+                                showCurrent();
+                            }
+                        });
+                        return true;
                     case 1:
                         selectAll();
                         return true;
@@ -830,8 +921,8 @@ public class MainActivity extends AppCompatActivity {
             selectedPaths.add(item.path());
         }
         selectionMode = !selectedPaths.isEmpty();
-        adapter.setSelectionMode(selectionMode);
-        adapter.notifyDataSetChanged();
+        setSelectionMode(selectionMode);
+        notifyBoth();
         updateHeader();
     }
 
@@ -957,8 +1048,8 @@ public class MainActivity extends AppCompatActivity {
         pasteMode = mode;
         selectionMode = false;
         selectedPaths.clear();
-        adapter.setSelectionMode(false);
-        adapter.notifyDataSetChanged();
+        setSelectionMode(false);
+        notifyBoth();
         buildBar();
         updateHeader();
         Ui.toast(this, mode == PASTE_MOVE ? getString(R.string.op_move_title)

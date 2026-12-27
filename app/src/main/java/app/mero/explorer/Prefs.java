@@ -120,6 +120,31 @@ public final class Prefs {
         p(context).edit().putString("recent", builder.toString()).apply();
     }
 
+    /** 0 = list, 1 = grid. */
+    public static int viewMode(Context context) {
+        return p(context).getInt("view", 0);
+    }
+
+    public static void setViewMode(Context context, int mode) {
+        p(context).edit().putInt("view", mode).apply();
+    }
+
+    public static int sortKey(Context context) {
+        return p(context).getInt("sort", Sorter.NAME);
+    }
+
+    public static void setSortKey(Context context, int key) {
+        p(context).edit().putInt("sort", key).apply();
+    }
+
+    public static boolean sortAscending(Context context) {
+        return p(context).getBoolean("sortAsc", true);
+    }
+
+    public static void setSortAscending(Context context, boolean ascending) {
+        p(context).edit().putBoolean("sortAsc", ascending).apply();
+    }
+
     public static boolean thumbnails(Context context) {
         return p(context).getBoolean("thumbnails", true);
     }
