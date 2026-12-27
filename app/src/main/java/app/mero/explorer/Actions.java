@@ -127,20 +127,32 @@ final class Actions {
 
     /** Sort by: one tap sets both the field and the direction. */
     static void sortDialog(final Activity activity, final Runnable after) {
-        String[] labels = {
+        final String[] sortLabels = {
                 activity.getString(R.string.sort_name_asc), activity.getString(R.string.sort_name_desc),
                 activity.getString(R.string.sort_size_asc), activity.getString(R.string.sort_size_desc),
                 activity.getString(R.string.sort_date_asc), activity.getString(R.string.sort_date_desc),
                 activity.getString(R.string.sort_type_asc), activity.getString(R.string.sort_type_desc)
         };
-        int current = Prefs.sortKey(activity) * 2 + (Prefs.sortAscending(activity) ? 0 : 1);
+        final int current = Prefs.sortKey(activity) * 2 + (Prefs.sortAscending(activity) ? 0 : 1);
+        String[] labels = new String[sortLabels.length + 1];
+        for (int i = 0; i < sortLabels.length; i++) {
+            labels[i] = (i == current ? "\u2713  " : "") + sortLabels[i];
+        }
+        // The view switch lives here too, so grid view is one tap from Sort.
+        labels[sortLabels.length] = Prefs.viewMode(activity) == 1
+                ? activity.getString(R.string.menu_list) : activity.getString(R.string.menu_grid);
         new AlertDialog.Builder(activity)
                 .setTitle(R.string.menu_sort)
-                .setSingleChoiceItems(labels, current, new DialogInterface.OnClickListener() {
+                .setItems(labels, new DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(DialogInterface dialog, int which) {
-                        Prefs.setSortKey(activity, which / 2);
-                        Prefs.setSortAscending(activity, which % 2 == 0);
+                        if (which < sortLabels.length) {
+                            Prefs.setSortKey(activity, which / 2);
+                            Prefs.setSortAscending(activity, which % 2 == 0);
+                        } else {
+                            Prefs.setViewMode(activity,
+                                    Prefs.viewMode(activity) == 1 ? 0 : 1);
+                        }
                         dialog.dismiss();
                         if (after != null) {
                             after.run();

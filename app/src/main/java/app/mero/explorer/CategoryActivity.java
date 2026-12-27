@@ -379,10 +379,19 @@ public class CategoryActivity extends AppCompatActivity {
             }
             String path = parent.getAbsolutePath();
             FolderRow row = byPath.get(path);
+            boolean picture = kind == Index.VIDEOS
+                    ? Thumbnails.isVideo(item.file.getName())
+                    : Thumbnails.isImage(item.file.getName());
             if (row == null) {
                 row = new FolderRow(parent, item.file);
                 byPath.put(path, row);
                 folders.add(row);
+            } else if (picture && !row.hasPicture) {
+                row.sample = item.file;
+                row.hasPicture = true;
+            }
+            if (picture) {
+                row.hasPicture = true;
             }
             row.count++;
         }
@@ -411,7 +420,8 @@ public class CategoryActivity extends AppCompatActivity {
 
     private static final class FolderRow {
         final File dir;
-        final File sample;
+        File sample;
+        boolean hasPicture;
         int count;
 
         FolderRow(File dir, File sample) {
@@ -461,13 +471,10 @@ public class CategoryActivity extends AppCompatActivity {
             image.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.MATCH_PARENT));
             image.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            if (Prefs.thumbnails(CategoryActivity.this)) {
-                Thumbnails.load(CategoryActivity.this, folder.sample, size, image);
-            } else {
-                image.setScaleType(ImageView.ScaleType.FIT_CENTER);
-                image.setColorFilter(Palette.accent(CategoryActivity.this));
-                image.setImageResource(R.drawable.ic_folder);
-            }
+            // A picture from that folder, always: never a folder glyph in a collection of pictures.
+            image.setImageDrawable(null);
+            image.setColorFilter(null);
+            Thumbnails.load(CategoryActivity.this, folder.sample, size, image);
             frame.addView(image);
             row.addView(frame);
 
