@@ -93,7 +93,7 @@ public class MainActivity extends AppCompatActivity {
     private Button bannerButton;
     private ProgressBar loading;
     private FrameLayout contentView;
-    private LinearLayout selectionBar;
+    private View selectionBar;
 
     private static final Comparator<Item> SORT = new Comparator<Item>() {
         @Override
@@ -463,108 +463,53 @@ public class MainActivity extends AppCompatActivity {
     }
 
     /**
-     * The bar carries what selection is for, so none of it hides behind the overflow menu:
-     * copy, move, delete, share, select all, and the way out.
+     * The bar carries what selection is for, so none of it hides behind the overflow menu. It is
+     * the same bar the category screens use: Open, Copy, Move, Delete, Share, All, Cancel.
      */
     private void buildSelectionBar() {
         if (contentView == null) {
             return;
         }
-        selectionBar = new LinearLayout(this);
-        selectionBar.setOrientation(LinearLayout.HORIZONTAL);
-        selectionBar.setGravity(Gravity.CENTER_VERTICAL);
-        selectionBar.setVisibility(View.GONE);
-        selectionBar.setElevation(Palette.dp(this, 8));
-        int pad = Palette.dp(this, 4);
-        selectionBar.setPadding(pad, pad, pad, pad);
-        selectionBar.setBackground(Palette.rounded(this, Palette.surfaceStrong(this), 18f));
+        selectionBar = SelectionBar.attach(this, contentView, new SelectionBar.Listener() {
+            @Override
+            public void onOpen() {
+                openSelection();
+            }
 
-        selectionBar.addView(selectionAction(R.drawable.ic_copy, R.string.action_copy,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        startPaste(PASTE_COPY);
-                    }
-                }));
-        selectionBar.addView(selectionAction(R.drawable.ic_move, R.string.action_move,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        moveTo();
-                    }
-                }));
-        selectionBar.addView(selectionAction(R.drawable.ic_delete, R.string.action_delete,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        confirmDelete();
-                    }
-                }));
-        selectionBar.addView(selectionAction(R.drawable.ic_share, R.string.action_share,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        Actions.shareSelection(MainActivity.this, selectedFiles());
-                    }
-                }));
-        selectionBar.addView(selectionAction(R.drawable.ic_select_all, R.string.selection_bar_all,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        selectAll();
-                    }
-                }));
-        selectionBar.addView(selectionAction(R.drawable.ic_close, R.string.action_cancel,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        exitSelection();
-                    }
-                }));
+            @Override
+            public void onCopy() {
+                startPaste(PASTE_COPY);
+            }
 
-        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        params.gravity = Gravity.BOTTOM;
-        int margin = Palette.dp(this, 10);
-        params.setMargins(margin, margin, margin, margin);
-        contentView.addView(selectionBar, params);
-    }
+            @Override
+            public void onMove() {
+                moveTo();
+            }
 
-    private View selectionAction(int iconRes, int labelRes, View.OnClickListener click) {
-        LinearLayout cell = new LinearLayout(this);
-        cell.setOrientation(LinearLayout.VERTICAL);
-        cell.setGravity(Gravity.CENTER);
-        cell.setLayoutParams(new LinearLayout.LayoutParams(0,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        cell.setPadding(0, Palette.dp(this, 6), 0, Palette.dp(this, 6));
-        cell.setClickable(true);
-        Ui.setSelectableBorderless(this, cell);
+            @Override
+            public void onDelete() {
+                confirmDelete();
+            }
 
-        ImageView icon = new ImageView(this);
-        int size = Palette.dp(this, 22);
-        icon.setLayoutParams(new LinearLayout.LayoutParams(size, size));
-        icon.setImageResource(iconRes);
-        icon.setColorFilter(Palette.accent(this));
-        cell.addView(icon);
+            @Override
+            public void onShare() {
+                Actions.shareSelection(MainActivity.this, selectedFiles());
+            }
 
-        TextView label = new TextView(this);
-        label.setText(labelRes);
-        label.setTextSize(11);
-        label.setTypeface(label.getTypeface(), android.graphics.Typeface.BOLD);
-        label.setTextColor(Palette.text(this));
-        label.setGravity(Gravity.CENTER);
-        label.setMaxLines(2);
-        label.setPadding(0, Palette.dp(this, 3), 0, 0);
-        cell.addView(label);
+            @Override
+            public void onSelectAll() {
+                selectAll();
+            }
 
-        cell.setOnClickListener(click);
-        return cell;
+            @Override
+            public void onExit() {
+                exitSelection();
+            }
+        }, R.string.selection_bar_open);
     }
 
     private void applySelectionBar() {
-        if (selectionBar != null) {
-            selectionBar.setVisibility(selectionMode ? View.VISIBLE : View.GONE);
-        }
+        SelectionBar.setVisible(selectionBar, selectionMode);
         if (fab != null) {
             fab.setVisibility(selectionMode ? View.GONE : View.VISIBLE);
         }

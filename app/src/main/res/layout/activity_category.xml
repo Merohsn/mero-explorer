@@ -17,6 +17,7 @@
         android:textSize="13sp" />
 
     <FrameLayout
+        android:id="@+id/categoryContent"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1">
@@ -26,7 +27,9 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:divider="@null"
-            android:dividerHeight="0dp" />
+            android:dividerHeight="0dp"
+            android:paddingBottom="96dp"
+            android:clipToPadding="false" />
 
         <GridView
             android:id="@+id/categoryGrid"
@@ -37,6 +40,7 @@
             android:horizontalSpacing="4dp"
             android:verticalSpacing="8dp"
             android:padding="8dp"
+            android:paddingBottom="96dp"
             android:clipToPadding="false"
             android:visibility="gone" />
 

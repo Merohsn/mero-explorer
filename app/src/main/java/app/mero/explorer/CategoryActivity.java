@@ -1,6 +1,8 @@
 package app.mero.explorer;
 
 import android.content.Intent;
+import android.content.res.ColorStateList;
+import android.graphics.Color;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -8,6 +10,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.AdapterView;
+import android.widget.CheckBox;
 import android.widget.FrameLayout;
 import android.widget.GridView;
 import android.widget.ImageButton;
@@ -18,6 +21,7 @@ import android.widget.PopupMenu;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 
+import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.app.AppCompatActivity;
 
 import java.io.File;
@@ -42,6 +46,11 @@ public class CategoryActivity extends AppCompatActivity {
     private FolderAdapter folderAdapter;
     private FolderGridAdapter folderGridAdapter;
     private boolean grouped;
+    /** Ticked paths on this screen. A tap ticks; nothing here opens a file by itself. */
+    private final LinkedHashSet<String> picked = new LinkedHashSet<>();
+    private boolean selecting;
+    private View selectionBar;
+    private FrameLayout contentFrame;
     private LinearLayout root;
     private LinearLayout header;
     private TextView headerTitle;
@@ -66,16 +75,31 @@ public class CategoryActivity extends AppCompatActivity {
 
         Ui.padRoot(this, root);
         headerTitle.setText(titleFor(kind));
+        contentFrame = findViewById(R.id.categoryContent);
         findViewById(R.id.btnSimpleBack).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
+                if (selecting) {
+                    exitSelection();
+                    return;
+                }
+                finish();
+            }
+        });
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                if (selecting) {
+                    exitSelection();
+                    return;
+                }
                 finish();
             }
         });
 
         applyColours();
 
-        adapter = new FileListAdapter(this, items, new LinkedHashSet<String>());
+        adapter = new FileListAdapter(this, items, picked);
         adapter.setRowMenuListener(new FileListAdapter.RowMenuListener() {
             @Override
             public void onRowMenu(Item item, View anchor) {
@@ -85,19 +109,19 @@ public class CategoryActivity extends AppCompatActivity {
         adapter.setRowClickListener(new FileListAdapter.RowClickListener() {
             @Override
             public void onRowClick(Item item) {
-                openItem(item);
+                tapItem(item.path());
             }
 
             @Override
             public void onRowLongClick(Item item, View anchor) {
-                openItem(item);
+                tapItem(item.path());
             }
         });
         final ListView list = findViewById(R.id.categoryList);
         list.setAdapter(adapter);
 
         grid = findViewById(R.id.categoryGrid);
-        gridAdapter = new FileGridAdapter(this, items, new LinkedHashSet<String>());
+        gridAdapter = new FileGridAdapter(this, items, picked);
         gridAdapter.setRowMenuListener(new FileListAdapter.RowMenuListener() {
             @Override
             public void onRowMenu(Item item, View anchor) {
@@ -107,12 +131,12 @@ public class CategoryActivity extends AppCompatActivity {
         gridAdapter.setRowClickListener(new FileListAdapter.RowClickListener() {
             @Override
             public void onRowClick(Item item) {
-                openItem(item);
+                tapItem(item.path());
             }
 
             @Override
             public void onRowLongClick(Item item, View anchor) {
-                openItem(item);
+                tapItem(item.path());
             }
         });
         grid.setAdapter(gridAdapter);
@@ -127,12 +151,7 @@ public class CategoryActivity extends AppCompatActivity {
                 if (position < 0 || position >= items.size()) {
                     return;
                 }
-                File file = items.get(position).file;
-                if (file.isDirectory()) {
-                    Ui.openFolder(CategoryActivity.this, file);
-                } else {
-                    Ui.openSheet(CategoryActivity.this, file);
-                }
+                tapItem(items.get(position).path());
             }
         };
         list.setOnItemClickListener(click);
@@ -150,6 +169,7 @@ public class CategoryActivity extends AppCompatActivity {
         grouped = kind == Index.IMAGES || kind == Index.VIDEOS;
         folderAdapter = new FolderAdapter();
         folderGridAdapter = new FolderGridAdapter();
+        buildSelectionBar();
         applyViewMode();
         load();
     }
@@ -183,6 +203,146 @@ public class CategoryActivity extends AppCompatActivity {
         ((ImageView) findViewById(R.id.btnSimpleBack)).setColorFilter(text);
         status.setTextColor(Palette.textDim(this));
         findViewById(R.id.categoryList).setBackgroundColor(Palette.background(this));
+    }
+
+    private void buildSelectionBar() {
+        if (contentFrame == null) {
+            return;
+        }
+        selectionBar = SelectionBar.attach(this, contentFrame, new SelectionBar.Listener() {
+            @Override
+            public void onOpen() {
+                openTicked();
+            }
+
+            @Override
+            public void onCopy() {
+                SelectionActions.copyTo(CategoryActivity.this, selectedFiles(), here(), null);
+            }
+
+            @Override
+            public void onMove() {
+                SelectionActions.moveTo(CategoryActivity.this, selectedFiles(), here(),
+                        new Runnable() {
+                            @Override
+                            public void run() {
+                                exitSelection();
+                                load();
+                            }
+                        });
+            }
+
+            @Override
+            public void onDelete() {
+                SelectionActions.delete(CategoryActivity.this, selectedFiles(), new Runnable() {
+                    @Override
+                    public void run() {
+                        exitSelection();
+                        load();
+                    }
+                });
+            }
+
+            @Override
+            public void onShare() {
+                Actions.shareSelection(CategoryActivity.this, selectedFiles());
+            }
+
+            @Override
+            public void onSelectAll() {
+                pickAll();
+            }
+
+            @Override
+            public void onExit() {
+                exitSelection();
+            }
+        }, kind == Index.APKS ? R.string.action_install : R.string.selection_bar_open);
+    }
+
+    /** A tap ticks an item and starts the mode; a second tap unticks it. Nothing opens by a tap. */
+    private void tapItem(String path) {
+        if (selecting) {
+            if (!picked.remove(path)) {
+                picked.add(path);
+            }
+            if (picked.isEmpty()) {
+                selecting = false;
+            }
+            applySelection();
+            return;
+        }
+        picked.clear();
+        picked.add(path);
+        selecting = true;
+        applySelection();
+    }
+
+    private void pickAll() {
+        picked.clear();
+        if (grouped) {
+            for (FolderRow row : folders) {
+                picked.add(row.dir.getAbsolutePath());
+            }
+        }
+        for (Item item : items) {
+            picked.add(item.path());
+        }
+        selecting = !picked.isEmpty();
+        applySelection();
+    }
+
+    private void exitSelection() {
+        selecting = false;
+        picked.clear();
+        applySelection();
+    }
+
+    private void applySelection() {
+        adapter.setSelectionMode(selecting);
+        gridAdapter.setSelectionMode(selecting);
+        folderAdapter.notifyDataSetChanged();
+        folderGridAdapter.notifyDataSetChanged();
+        SelectionBar.setVisible(selectionBar, selecting);
+        headerTitle.setText(selecting
+                ? getString(R.string.selected_count, picked.size())
+                : getString(titleFor(kind)));
+    }
+
+    private List<File> selectedFiles() {
+        List<File> out = new ArrayList<>();
+        for (String path : picked) {
+            out.add(new File(path));
+        }
+        return out;
+    }
+
+    /** Where the folder picker starts: the folder the ticked items live in. */
+    private File here() {
+        for (String path : picked) {
+            File parent = new File(path).getParentFile();
+            if (parent != null) {
+                return parent;
+            }
+        }
+        return android.os.Environment.getExternalStorageDirectory();
+    }
+
+    /** Opens the one ticked item, which is the clear route to opening now that a tap ticks. */
+    private void openTicked() {
+        List<File> files = selectedFiles();
+        if (files.size() != 1) {
+            Ui.toast(this, getString(files.isEmpty() ? R.string.nothing_selected
+                    : R.string.selection_open_one));
+            return;
+        }
+        File file = files.get(0);
+        exitSelection();
+        if (file.isDirectory()) {
+            Ui.openFolder(this, file);
+        } else {
+            Ui.openFile(this, file);
+        }
     }
 
     private void openItem(Item item) {
@@ -423,6 +583,7 @@ public class CategoryActivity extends AppCompatActivity {
             status.setText(getString(R.string.items_count, items.size()));
         }
         applyViewMode();
+        applySelection();
     }
 
     private static final class FolderRow {
@@ -510,6 +671,24 @@ public class CategoryActivity extends AppCompatActivity {
                         Palette.dp(CategoryActivity.this, 220), image);
             }
             frame.addView(image);
+
+            ImageView tick = new ImageView(CategoryActivity.this);
+            int tickSize = Palette.dp(CategoryActivity.this, 26);
+            FrameLayout.LayoutParams tickParams = new FrameLayout.LayoutParams(tickSize, tickSize);
+            tickParams.gravity = Gravity.TOP | Gravity.END;
+            tickParams.setMargins(0, Palette.dp(CategoryActivity.this, 6),
+                    Palette.dp(CategoryActivity.this, 6), 0);
+            tick.setLayoutParams(tickParams);
+            tick.setImageResource(R.drawable.ic_check);
+            tick.setColorFilter(0xFFFFFFFF);
+            tick.setBackground(Palette.rounded(CategoryActivity.this,
+                    Palette.accent(CategoryActivity.this), 13f));
+            int tickPad = Palette.dp(CategoryActivity.this, 5);
+            tick.setPadding(tickPad, tickPad, tickPad, tickPad);
+            boolean ticked = picked.contains(folder.dir.getAbsolutePath());
+            tick.setVisibility(selecting && ticked ? View.VISIBLE : View.GONE);
+            frame.addView(tick);
+
             tile.addView(frame);
 
             TextView name = new TextView(CategoryActivity.this);
@@ -527,10 +706,19 @@ public class CategoryActivity extends AppCompatActivity {
             detail.setTextColor(Palette.textDim(CategoryActivity.this));
             tile.addView(detail);
 
+            tile.setBackgroundColor(ticked ? Palette.selection(CategoryActivity.this)
+                    : Color.TRANSPARENT);
             tile.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
-                    Ui.openFolder(CategoryActivity.this, folder.dir);
+                    tapItem(folder.dir.getAbsolutePath());
+                }
+            });
+            tile.setOnLongClickListener(new View.OnLongClickListener() {
+                @Override
+                public boolean onLongClick(View v) {
+                    tapItem(folder.dir.getAbsolutePath());
+                    return true;
                 }
             });
             return tile;
@@ -609,10 +797,28 @@ public class CategoryActivity extends AppCompatActivity {
             texts.addView(detail);
             row.addView(texts);
 
+            CheckBox check = new CheckBox(CategoryActivity.this);
+            boolean ticked = picked.contains(folder.dir.getAbsolutePath());
+            check.setChecked(ticked);
+            check.setClickable(false);
+            check.setFocusable(false);
+            check.setButtonTintList(ColorStateList.valueOf(Palette.accent(CategoryActivity.this)));
+            check.setVisibility(selecting ? View.VISIBLE : View.GONE);
+            row.addView(check);
+            row.setBackgroundColor(ticked ? Palette.selection(CategoryActivity.this)
+                    : Color.TRANSPARENT);
+
             row.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
-                    Ui.openFolder(CategoryActivity.this, folder.dir);
+                    tapItem(folder.dir.getAbsolutePath());
+                }
+            });
+            row.setOnLongClickListener(new View.OnLongClickListener() {
+                @Override
+                public boolean onLongClick(View v) {
+                    tapItem(folder.dir.getAbsolutePath());
+                    return true;
                 }
             });
             return row;

@@ -257,4 +257,8 @@
     <string name="folder_count">%1$d folders  ·  %2$d files</string>
     <string name="settings_apk_timing">APK list last open: %1$s</string>
     <string name="selection_bar_all">All</string>
+    <string name="dialog_copy_to">Copy to</string>
+    <string name="btn_copy_here">Copy here</string>
+    <string name="selection_bar_open">Open</string>
+    <string name="selection_open_one">Tick one item for this</string>
 </resources>

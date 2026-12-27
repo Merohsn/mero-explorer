@@ -4,6 +4,7 @@ import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.res.ColorStateList;
+import android.graphics.Color;
 import android.graphics.Typeface;
 import android.os.Bundle;
 import android.os.Handler;
@@ -15,6 +16,8 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.BaseAdapter;
+import android.widget.CheckBox;
+import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.ImageButton;
 import android.widget.ImageView;
@@ -24,6 +27,7 @@ import android.widget.PopupMenu;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 
+import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
@@ -47,6 +51,11 @@ public class ApkListActivity extends AppCompatActivity {
     /** How long a disk walk's result is trusted before the list walks again. */
     private static final long WALK_FRESH_MS = 10 * 60 * 1000L;
     private final Map<String, Apk> index = new HashMap<>();
+    /** Ticked APKs on this screen. A tap ticks; nothing here installs by itself. */
+    private final java.util.LinkedHashSet<String> picked = new java.util.LinkedHashSet<>();
+    private boolean selecting;
+    private View selectionBar;
+    private FrameLayout contentFrame;
     private final ExecutorService workers = Executors.newFixedThreadPool(3);
     private int finishedReads;
     private long started;
@@ -79,9 +88,24 @@ public class ApkListActivity extends AppCompatActivity {
 
         Ui.padRoot(this, root);
         headerTitle.setText(R.string.category_apks);
+        contentFrame = findViewById(R.id.categoryContent);
         findViewById(R.id.btnSimpleBack).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
+                if (selecting) {
+                    exitSelection();
+                    return;
+                }
+                finish();
+            }
+        });
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                if (selecting) {
+                    exitSelection();
+                    return;
+                }
                 finish();
             }
         });
@@ -106,6 +130,7 @@ public class ApkListActivity extends AppCompatActivity {
         });
 
         applyColours();
+        buildSelectionBar();
 
         adapter = new ApkAdapter();
         list.setAdapter(adapter);
@@ -113,7 +138,7 @@ public class ApkListActivity extends AppCompatActivity {
             @Override
             public void onItemClick(android.widget.AdapterView<?> parent, View view, int position, long id) {
                 if (position >= 0 && position < shown.size()) {
-                    askInstall(shown.get(position).file);
+                    tapApk(shown.get(position));
                 }
             }
         });
@@ -412,6 +437,132 @@ public class ApkListActivity extends AppCompatActivity {
         super.onDestroy();
     }
 
+    private void buildSelectionBar() {
+        if (contentFrame == null) {
+            return;
+        }
+        selectionBar = SelectionBar.attach(this, contentFrame, new SelectionBar.Listener() {
+            @Override
+            public void onOpen() {
+                openTicked();
+            }
+
+            @Override
+            public void onCopy() {
+                SelectionActions.copyTo(ApkListActivity.this, selectedFiles(), here(), null);
+            }
+
+            @Override
+            public void onMove() {
+                SelectionActions.moveTo(ApkListActivity.this, selectedFiles(), here(),
+                        new Runnable() {
+                            @Override
+                            public void run() {
+                                exitSelection();
+                                pruneMissing(new ArrayList<File>());
+                            }
+                        });
+            }
+
+            @Override
+            public void onDelete() {
+                SelectionActions.delete(ApkListActivity.this, selectedFiles(), new Runnable() {
+                    @Override
+                    public void run() {
+                        exitSelection();
+                        pruneMissing(new ArrayList<File>());
+                    }
+                });
+            }
+
+            @Override
+            public void onShare() {
+                Actions.shareSelection(ApkListActivity.this, selectedFiles());
+            }
+
+            @Override
+            public void onSelectAll() {
+                picked.clear();
+                for (Apk apk : shown) {
+                    picked.add(apk.file.getAbsolutePath());
+                }
+                selecting = !picked.isEmpty();
+                applySelection();
+            }
+
+            @Override
+            public void onExit() {
+                exitSelection();
+            }
+        }, R.string.action_install);
+    }
+
+    /** A tap ticks an APK and starts the mode; a second tap unticks it. */
+    private void tapApk(Apk apk) {
+        String path = apk.file.getAbsolutePath();
+        if (selecting) {
+            if (!picked.remove(path)) {
+                picked.add(path);
+            }
+            if (picked.isEmpty()) {
+                selecting = false;
+            }
+            applySelection();
+            return;
+        }
+        picked.clear();
+        picked.add(path);
+        selecting = true;
+        applySelection();
+    }
+
+    private void exitSelection() {
+        selecting = false;
+        picked.clear();
+        applySelection();
+    }
+
+    private void applySelection() {
+        SelectionBar.setVisible(selectionBar, selecting);
+        headerTitle.setText(selecting
+                ? getString(R.string.selected_count, picked.size())
+                : getString(R.string.category_apks));
+        if (adapter != null) {
+            adapter.notifyDataSetChanged();
+        }
+    }
+
+    private List<File> selectedFiles() {
+        List<File> out = new ArrayList<>();
+        for (String path : picked) {
+            out.add(new File(path));
+        }
+        return out;
+    }
+
+    private File here() {
+        for (String path : picked) {
+            File parent = new File(path).getParentFile();
+            if (parent != null) {
+                return parent;
+            }
+        }
+        return android.os.Environment.getExternalStorageDirectory();
+    }
+
+    /** Installs the one ticked APK: the clear route to installing now that a tap ticks. */
+    private void openTicked() {
+        List<File> files = selectedFiles();
+        if (files.size() != 1) {
+            Ui.toast(this, getString(files.isEmpty() ? R.string.nothing_selected
+                    : R.string.selection_open_one));
+            return;
+        }
+        File file = files.get(0);
+        exitSelection();
+        askInstall(file);
+    }
+
     private void showMenu(View anchor) {
         PopupMenu menu = new PopupMenu(this, anchor);
         menu.getMenu().add(0, 1, 0, R.string.menu_sort);
@@ -568,6 +719,7 @@ public class ApkListActivity extends AppCompatActivity {
             final Apk apk = shown.get(position);
 
             ImageView icon = view.findViewById(R.id.apkIcon);
+            CheckBox check = view.findViewById(R.id.apkCheck);
             TextView badge = view.findViewById(R.id.apkBadge);
             TextView name = view.findViewById(R.id.apkName);
             TextView detail = view.findViewById(R.id.apkDetail);
@@ -597,6 +749,26 @@ public class ApkListActivity extends AppCompatActivity {
                     ? "" : apk.label + "  ·  ";
             detail.setText(label + size + "  ·  " + date);
             detail.setTextColor(Palette.textDim(ApkListActivity.this));
+
+            boolean ticked = picked.contains(apk.file.getAbsolutePath());
+            check.setChecked(ticked);
+            check.setVisibility(selecting ? View.VISIBLE : View.GONE);
+            check.setButtonTintList(ColorStateList.valueOf(Palette.accent(ApkListActivity.this)));
+            view.setBackgroundColor(ticked ? Palette.selection(ApkListActivity.this)
+                    : Color.TRANSPARENT);
+            view.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    tapApk(apk);
+                }
+            });
+            view.setOnLongClickListener(new View.OnLongClickListener() {
+                @Override
+                public boolean onLongClick(View v) {
+                    tapApk(apk);
+                    return true;
+                }
+            });
 
             menu.setColorFilter(Palette.textDim(ApkListActivity.this));
             menu.setOnClickListener(new View.OnClickListener() {

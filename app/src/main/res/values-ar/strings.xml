@@ -246,4 +246,8 @@
     <string name="folder_count">%1$d مجلد  ·  %2$d ملف</string>
     <string name="settings_apk_timing">آخر فتح لقائمة APK: %1$s</string>
     <string name="selection_bar_all">الكل</string>
+    <string name="dialog_copy_to">النسخ إلى</string>
+    <string name="btn_copy_here">انسخ هنا</string>
+    <string name="selection_bar_open">فتح</string>
+    <string name="selection_open_one">اختر عنصراً واحداً</string>
 </resources>
