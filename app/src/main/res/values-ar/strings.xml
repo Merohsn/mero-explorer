@@ -245,4 +245,5 @@
     <string name="show_all_files">عرض كل الملفات</string>
     <string name="folder_count">%1$d مجلد  ·  %2$d ملف</string>
     <string name="settings_apk_timing">آخر فتح لقائمة APK: %1$s</string>
+    <string name="selection_bar_all">الكل</string>
 </resources>
