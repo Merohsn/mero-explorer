@@ -8,8 +8,7 @@ from PIL import Image, ImageChops, ImageDraw
 
 SRC = "/downloads/92078-2fc4c2d1-cbd77302.jpg"
 RES = "/workspace/mero-explorer/app/src/main/res"
-SAFE = 0.611                       # the 66dp safe circle as a fraction of the 108dp canvas
-ART_SHARE = 0.92                   # the art's share of the safe zone
+ART_SHARE = 0.55                   # his master: the art is 55% of the canvas width, every size
 PLATE = (255, 255, 255)
 
 im = Image.open(SRC).convert("RGB")
@@ -30,7 +29,7 @@ art = square
 
 
 def adaptive(canvas):
-    size = max(1, round(canvas * SAFE * ART_SHARE))
+    size = max(1, round(canvas * ART_SHARE))
     scaled = art.resize((size, size), Image.LANCZOS)
     out = Image.new("RGBA", (canvas, canvas), (0, 0, 0, 0))
     out.paste(scaled, ((canvas - size) // 2, (canvas - size) // 2))
@@ -38,7 +37,7 @@ def adaptive(canvas):
 
 
 def legacy(canvas, round_mask=False):
-    size = max(1, round(canvas * 0.86))
+    size = max(1, round(canvas * ART_SHARE))
     scaled = art.resize((size, size), Image.LANCZOS)
     out = Image.new("RGBA", (canvas, canvas), PLATE + (255,))
     out.paste(scaled, ((canvas - size) // 2, (canvas - size) // 2))
@@ -58,4 +57,4 @@ for d, c in legacy_sizes.items():
     legacy(c).save(f"{RES}/mipmap-{d}/ic_launcher.png")
     legacy(c, True).save(f"{RES}/mipmap-{d}/ic_launcher_round.png")
 
-print("art box", box, "art side", side, "safe", SAFE, "share", ART_SHARE)
+print("art box", box, "art side", side, "share", ART_SHARE)
