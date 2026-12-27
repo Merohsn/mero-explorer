@@ -225,4 +225,5 @@
     <string name="archive_unsupported">نوع الأرشيف هذا غير مدعوم.</string>
     <string name="btn_always">دائمًا</string>
     <string name="btn_once">مرة واحدة</string>
+    <string name="no_other_app">لا يوجد تطبيق آخر على هذا الهاتف يفتح هذا النوع.</string>
 </resources>

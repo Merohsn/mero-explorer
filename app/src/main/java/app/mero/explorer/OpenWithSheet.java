@@ -35,6 +35,7 @@ final class OpenWithSheet {
         String subtitle;
         String packageName;
         Drawable icon;
+        boolean note;
     }
 
     private OpenWithSheet() {
@@ -68,37 +69,17 @@ final class OpenWithSheet {
             choices.add(mine);
         }
 
-        Intent probe = new Intent(Intent.ACTION_VIEW);
-        probe.setDataAndType(ExplorerProvider.uriFor(file), Fs.mimeOf(file));
-        probe.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        List<ResolveInfo> found;
-        try {
-            found = activity.getPackageManager().queryIntentActivities(probe, 0);
-        } catch (Throwable broken) {
-            found = new ArrayList<>();
+        for (Choice found : findApps(activity, file)) {
+            choices.add(found);
         }
-        for (ResolveInfo info : found) {
-            if (info.activityInfo == null) {
-                continue;
-            }
-            Choice choice = new Choice();
-            CharSequence label = info.loadLabel(activity.getPackageManager());
-            choice.label = label == null ? info.activityInfo.packageName : label.toString();
-            CharSequence owner = null;
-            try {
-                owner = activity.getPackageManager()
-                        .getApplicationLabel(activity.getPackageManager()
-                                .getApplicationInfo(info.activityInfo.packageName, 0));
-            } catch (Throwable ignored) {
-            }
-            choice.subtitle = owner == null ? info.activityInfo.packageName : owner.toString();
-            choice.packageName = info.activityInfo.packageName;
-            try {
-                choice.icon = info.loadIcon(activity.getPackageManager());
-            } catch (Throwable ignored) {
-                choice.icon = null;
-            }
-            choices.add(choice);
+        if (choices.size() <= (ours ? 1 : 0) + (apk ? 1 : 0)) {
+            Choice none = new Choice();
+            none.label = activity.getString(R.string.no_other_app);
+            none.subtitle = null;
+            none.packageName = null;
+            none.icon = null;
+            none.note = true;
+            choices.add(none);
         }
 
         if (choices.isEmpty()) {
@@ -146,6 +127,16 @@ final class OpenWithSheet {
         for (int i = 0; i < choices.size(); i++) {
             final int index = i;
             final Choice choice = choices.get(i);
+            if (choice.note) {
+                TextView note = new TextView(activity);
+                note.setText(choice.label);
+                note.setTextSize(13);
+                note.setTextColor(dim);
+                note.setPadding(Palette.dp(activity, 14), Palette.dp(activity, 6),
+                        Palette.dp(activity, 14), Palette.dp(activity, 10));
+                rows.addView(note);
+                continue;
+            }
 
             LinearLayout row = new LinearLayout(activity);
             row.setOrientation(LinearLayout.HORIZONTAL);
@@ -286,6 +277,70 @@ final class OpenWithSheet {
             int width = (int) (activity.getResources().getDisplayMetrics().widthPixels * 0.94f);
             window.setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT);
         }
+    }
+
+    /**
+     * Every app that can take this file. The type is asked for three ways (its own type, its
+     * family and anything at all) and the file is offered two ways (our content URI and a plain
+     * file path), because apps differ in what their filters declare. Nothing is limited to default
+     * handlers, and one row per app.
+     */
+    private static List<Choice> findApps(Activity activity, File file) {
+        List<Choice> out = new ArrayList<>();
+        java.util.LinkedHashMap<String, Choice> seen = new java.util.LinkedHashMap<>();
+        String mime = Fs.mimeOf(file);
+        String family = mime.contains("/")
+                ? mime.substring(0, mime.indexOf('/')) + "/*" : "*/*";
+        String[] types = {mime, family, "*/*"};
+        android.net.Uri[] uris = {ExplorerProvider.uriFor(file), android.net.Uri.fromFile(file)};
+        android.content.pm.PackageManager manager = activity.getPackageManager();
+        for (android.net.Uri uri : uris) {
+            for (String type : types) {
+                Intent probe = new Intent(Intent.ACTION_VIEW);
+                probe.setDataAndType(uri, type);
+                probe.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                List<ResolveInfo> found;
+                try {
+                    found = manager.queryIntentActivities(probe, 0);
+                } catch (Throwable broken) {
+                    continue;
+                }
+                for (ResolveInfo info : found) {
+                    if (info.activityInfo == null) {
+                        continue;
+                    }
+                    String key = info.activityInfo.packageName;
+                    if (seen.containsKey(key)) {
+                        continue;
+                    }
+                    Choice choice = new Choice();
+                    CharSequence label = info.loadLabel(manager);
+                    choice.label = label == null ? key : label.toString();
+                    CharSequence owner = null;
+                    try {
+                        owner = manager.getApplicationLabel(
+                                manager.getApplicationInfo(key, 0));
+                    } catch (Throwable ignored) {
+                    }
+                    choice.subtitle = owner == null ? key : owner.toString();
+                    choice.packageName = key;
+                    try {
+                        choice.icon = info.loadIcon(manager);
+                    } catch (Throwable ignored) {
+                        choice.icon = null;
+                    }
+                    seen.put(key, choice);
+                    out.add(choice);
+                }
+            }
+        }
+        java.util.Collections.sort(out, new java.util.Comparator<Choice>() {
+            @Override
+            public int compare(Choice a, Choice b) {
+                return String.CASE_INSENSITIVE_ORDER.compare(a.label, b.label);
+            }
+        });
+        return out;
     }
 
     private static void open(Activity activity, File file, Choice choice) {
