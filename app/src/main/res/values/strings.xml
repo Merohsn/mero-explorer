@@ -209,4 +209,6 @@
     <string name="info_version">Version code</string>
     <string name="info_installed">Installed</string>
     <string name="preparing_share">Preparing the archive…</string>
+    <string name="action_new_file">New file</string>
+    <string name="dialog_new_file">New file name</string>
 </resources>

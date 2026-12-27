@@ -73,6 +73,17 @@ public class CategoryActivity extends AppCompatActivity {
                 showRowMenu(item, anchor);
             }
         });
+        adapter.setRowClickListener(new FileListAdapter.RowClickListener() {
+            @Override
+            public void onRowClick(Item item) {
+                openItem(item);
+            }
+
+            @Override
+            public void onRowLongClick(Item item) {
+                openItem(item);
+            }
+        });
         final ListView list = findViewById(R.id.categoryList);
         list.setAdapter(adapter);
 
@@ -82,6 +93,17 @@ public class CategoryActivity extends AppCompatActivity {
             @Override
             public void onRowMenu(Item item, View anchor) {
                 showRowMenu(item, anchor);
+            }
+        });
+        gridAdapter.setRowClickListener(new FileListAdapter.RowClickListener() {
+            @Override
+            public void onRowClick(Item item) {
+                openItem(item);
+            }
+
+            @Override
+            public void onRowLongClick(Item item) {
+                openItem(item);
             }
         });
         grid.setAdapter(gridAdapter);
@@ -145,6 +167,14 @@ public class CategoryActivity extends AppCompatActivity {
         ((ImageView) findViewById(R.id.btnSimpleBack)).setColorFilter(text);
         status.setTextColor(Palette.textDim(this));
         findViewById(R.id.categoryList).setBackgroundColor(Palette.background(this));
+    }
+
+    private void openItem(Item item) {
+        if (item.file.isDirectory()) {
+            Ui.openFolder(this, item.file);
+        } else {
+            Ui.openFile(this, item.file);
+        }
     }
 
     private void applyViewMode() {

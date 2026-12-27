@@ -6,6 +6,9 @@ This is the first milestone: a working file browser, not a feature list.
 
 ## What it does
 
+- Floating + button (New folder, New file, Paste here) with the action bar hidden until it is needed
+- Standard folders get their own folder with a glyph: DCIM and Pictures, Download, Documents, Music,
+  Movies, Android, APKs, archives; anything else is the plain folder
 - Home screen: internal storage and memory meters with their real numbers, ten working category
   tiles, bookmarks, and recently opened files
 - Storage roots (internal storage, SD card) and browsing of any folder

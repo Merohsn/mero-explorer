@@ -198,4 +198,6 @@
     <string name="info_version">رقم الإصدار</string>
     <string name="info_installed">مثبّت</string>
     <string name="preparing_share">جارٍ تجهيز الملف المضغوط…</string>
+    <string name="action_new_file">ملف جديد</string>
+    <string name="dialog_new_file">اسم الملف الجديد</string>
 </resources>

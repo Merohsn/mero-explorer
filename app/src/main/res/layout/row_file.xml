@@ -2,6 +2,7 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/rowRoot"
     android:layout_width="match_parent"
+    android:descendantFocusability="blocksDescendants"
     android:layout_height="wrap_content"
     android:orientation="horizontal"
     android:gravity="center_vertical"
@@ -10,11 +11,24 @@
     android:paddingTop="10dp"
     android:paddingBottom="10dp">
 
-    <ImageView
-        android:id="@+id/rowIcon"
+    <FrameLayout
         android:layout_width="40dp"
-        android:layout_height="40dp"
-        android:scaleType="fitCenter" />
+        android:layout_height="40dp">
+
+        <ImageView
+            android:id="@+id/rowIcon"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:scaleType="fitCenter" />
+
+        <ImageView
+            android:id="@+id/rowGlyph"
+            android:layout_width="16dp"
+            android:layout_height="16dp"
+            android:layout_gravity="center"
+            android:scaleType="fitCenter"
+            android:visibility="gone" />
+    </FrameLayout>
 
     <LinearLayout
         android:layout_width="0dp"
@@ -49,6 +63,8 @@
         android:layout_height="40dp"
         android:background="?android:attr/selectableItemBackgroundBorderless"
         android:contentDescription="@string/menu_settings"
+        android:focusable="false"
+        android:focusableInTouchMode="false"
         android:padding="10dp"
         android:scaleType="fitCenter"
         android:src="@drawable/ic_more" />

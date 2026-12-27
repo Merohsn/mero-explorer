@@ -30,6 +30,7 @@ class FileGridAdapter extends BaseAdapter {
     private boolean selectionMode;
     private boolean showPaths;
     private FileListAdapter.RowMenuListener menuListener;
+    private FileListAdapter.RowClickListener clickListener;
 
     FileGridAdapter(Context context, List<Item> items, Set<String> selected) {
         this.context = context;
@@ -51,6 +52,10 @@ class FileGridAdapter extends BaseAdapter {
 
     void setRowMenuListener(FileListAdapter.RowMenuListener listener) {
         menuListener = listener;
+    }
+
+    void setRowClickListener(FileListAdapter.RowClickListener listener) {
+        clickListener = listener;
     }
 
     @Override
@@ -77,9 +82,23 @@ class FileGridAdapter extends BaseAdapter {
         final Item item = items.get(position);
         ImageView image = view.findViewById(R.id.gridImage);
         CheckBox check = view.findViewById(R.id.gridCheck);
+        ImageView glyph = view.findViewById(R.id.gridGlyph);
         TextView name = view.findViewById(R.id.gridName);
         TextView detail = view.findViewById(R.id.gridDetail);
         ImageButton menu = view.findViewById(R.id.gridMenu);
+
+        if (item.file.isDirectory()) {
+            int glyphRes = item.root ? 0 : FolderKinds.glyphFor(item.file.getName());
+            if (glyphRes != 0) {
+                glyph.setVisibility(View.VISIBLE);
+                glyph.setImageResource(glyphRes);
+                glyph.setColorFilter(0xFFFFFFFF);
+            } else {
+                glyph.setVisibility(View.GONE);
+            }
+        } else {
+            glyph.setVisibility(View.GONE);
+        }
 
         boolean thumbnail = !item.file.isDirectory() && Prefs.thumbnails(context)
                 && (Thumbnails.isImage(item.file.getName()) || Thumbnails.isVideo(item.file.getName()));
@@ -123,6 +142,22 @@ class FileGridAdapter extends BaseAdapter {
             check.setVisibility(View.GONE);
         }
         view.setBackgroundColor(isSelected ? Palette.surfaceStrong(context) : Color.TRANSPARENT);
+
+        if (clickListener != null) {
+            view.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    clickListener.onRowClick(item);
+                }
+            });
+            view.setOnLongClickListener(new View.OnLongClickListener() {
+                @Override
+                public boolean onLongClick(View v) {
+                    clickListener.onRowLongClick(item);
+                    return true;
+                }
+            });
+        }
 
         if (menuListener == null) {
             menu.setVisibility(View.GONE);

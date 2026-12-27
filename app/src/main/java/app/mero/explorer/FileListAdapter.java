@@ -29,13 +29,24 @@ class FileListAdapter extends BaseAdapter {
     private boolean selectionMode;
     private boolean showPaths;
     private RowMenuListener menuListener;
+    private RowClickListener clickListener;
 
     interface RowMenuListener {
         void onRowMenu(Item item, View anchor);
     }
 
+    interface RowClickListener {
+        void onRowClick(Item item);
+
+        void onRowLongClick(Item item);
+    }
+
     void setRowMenuListener(RowMenuListener listener) {
         this.menuListener = listener;
+    }
+
+    void setRowClickListener(RowClickListener listener) {
+        this.clickListener = listener;
     }
 
     FileListAdapter(Context context, List<Item> items, Set<String> selected) {
@@ -86,10 +97,24 @@ class FileListAdapter extends BaseAdapter {
         TextView detail = view.findViewById(R.id.rowDetail);
         CheckBox check = view.findViewById(R.id.rowCheck);
         ImageButton menu = view.findViewById(R.id.rowMenu);
+        ImageView glyph = view.findViewById(R.id.rowGlyph);
 
         name.setText(item.name());
         name.setTextColor(Palette.text(context));
         detail.setTextColor(dim);
+        if (item.file.isDirectory()) {
+            int glyphRes = item.root ? 0 : FolderKinds.glyphFor(item.file.getName());
+            if (glyphRes != 0) {
+                glyph.setVisibility(View.VISIBLE);
+                glyph.setImageResource(glyphRes);
+                glyph.setColorFilter(0xFFFFFFFF);
+            } else {
+                glyph.setVisibility(View.GONE);
+            }
+        } else {
+            glyph.setVisibility(View.GONE);
+        }
+
         boolean thumbnail = !item.file.isDirectory() && Prefs.thumbnails(context)
                 && (Thumbnails.isImage(item.file.getName()) || Thumbnails.isVideo(item.file.getName()));
         if (thumbnail) {
@@ -144,6 +169,22 @@ class FileListAdapter extends BaseAdapter {
             check.setVisibility(View.GONE);
         }
         rowRoot.setBackgroundColor(isSelected ? strongSurface : Color.TRANSPARENT);
+        if (clickListener != null) {
+            final Item clickedRow = item;
+            rowRoot.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    clickListener.onRowClick(clickedRow);
+                }
+            });
+            rowRoot.setOnLongClickListener(new View.OnLongClickListener() {
+                @Override
+                public boolean onLongClick(View v) {
+                    clickListener.onRowLongClick(clickedRow);
+                    return true;
+                }
+            });
+        }
         return view;
     }
 

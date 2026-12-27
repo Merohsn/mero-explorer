@@ -57,6 +57,8 @@ public class MainActivity extends AppCompatActivity {
     private FileListAdapter adapter;
     private FileGridAdapter gridAdapter;
     private boolean selectionMode;
+    private boolean barHidden;
+    private int lastFirstVisible;
     private int pasteMode = PASTE_NONE;
     private int appliedAccent = -1;
     private boolean appliedDark;
@@ -74,6 +76,7 @@ public class MainActivity extends AppCompatActivity {
     private TextView bannerBody;
     private ImageButton btnBack;
     private ImageButton btnMore;
+    private ImageButton fab;
     private Button bannerButton;
     private ProgressBar loading;
 
@@ -127,6 +130,7 @@ public class MainActivity extends AppCompatActivity {
         bannerButton = findViewById(R.id.bannerButton);
         btnBack = findViewById(R.id.btnBack);
         btnMore = findViewById(R.id.btnMore);
+        fab = findViewById(R.id.fab);
         loading = findViewById(R.id.loading);
 
         Ui.applyBars(this, header, bar);
@@ -140,9 +144,31 @@ public class MainActivity extends AppCompatActivity {
                 showRowMenu(item, anchor);
             }
         });
+        adapter.setRowClickListener(new FileListAdapter.RowClickListener() {
+            @Override
+            public void onRowClick(Item item) {
+                handleRowClick(item);
+            }
+
+            @Override
+            public void onRowLongClick(Item item) {
+                handleRowLongClick(item);
+            }
+        });
         list.setAdapter(adapter);
 
         gridAdapter = new FileGridAdapter(this, items, selectedPaths);
+        gridAdapter.setRowClickListener(new FileListAdapter.RowClickListener() {
+            @Override
+            public void onRowClick(Item item) {
+                handleRowClick(item);
+            }
+
+            @Override
+            public void onRowLongClick(Item item) {
+                handleRowLongClick(item);
+            }
+        });
         gridAdapter.setRowMenuListener(new FileListAdapter.RowMenuListener() {
             @Override
             public void onRowMenu(Item item, View anchor) {
@@ -167,7 +193,7 @@ public class MainActivity extends AppCompatActivity {
                 }
             }
         });
-        grid.setOnItemLongClickListener(new AdapterView.OnItemLongClickListener() {
+        AdapterView.OnItemLongClickListener longPress = new AdapterView.OnItemLongClickListener() {
             @Override
             public boolean onItemLongClick(AdapterView<?> parent, View view, int position, long id) {
                 if (position < 0 || position >= items.size()) {
@@ -176,9 +202,44 @@ public class MainActivity extends AppCompatActivity {
                 selectionMode = true;
                 setSelectionMode(true);
                 toggle(items.get(position));
+                showBar();
                 return true;
             }
-        });
+        };
+        grid.setOnItemLongClickListener(longPress);
+
+        android.widget.AbsListView.OnScrollListener scroll = new android.widget.AbsListView.OnScrollListener() {
+            @Override
+            public void onScrollStateChanged(android.widget.AbsListView view, int scrollState) {
+            }
+
+            @Override
+            public void onScroll(android.widget.AbsListView view, int firstVisibleItem,
+                                 int visibleItemCount, int totalItemCount) {
+                int delta = firstVisibleItem - lastFirstVisible;
+                lastFirstVisible = firstVisibleItem;
+                if (selectionMode || pasteMode != PASTE_NONE) {
+                    showBar();
+                    return;
+                }
+                if (firstVisibleItem == 0) {
+                    showBar();
+                } else if (delta > 1) {
+                    hideBar();
+                    if (fab != null && barHidden) {
+                        fab.animate().cancel();
+                        fab.animate().alpha(0f).setDuration(150).start();
+                    }
+                } else if (delta < -1) {
+                    if (fab != null && barHidden) {
+                        fab.animate().cancel();
+                        fab.animate().alpha(1f).setDuration(150).start();
+                    }
+                }
+            }
+        };
+        grid.setOnScrollListener(scroll);
+        list.setOnScrollListener(scroll);
 
         list.setOnItemClickListener(new AdapterView.OnItemClickListener() {
             @Override
@@ -212,10 +273,30 @@ public class MainActivity extends AppCompatActivity {
             }
         });
 
+        View.OnClickListener toggleBar = new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (barHidden) {
+                    showBar();
+                } else {
+                    hideBar();
+                }
+            }
+        };
+        txtTitle.setOnClickListener(toggleBar);
+        txtSub.setOnClickListener(toggleBar);
+
         btnBack.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 goUp();
+            }
+        });
+
+        fab.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showAddMenu(v);
             }
         });
 
@@ -338,6 +419,33 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
+    private void showBar() {
+        if (!barHidden) {
+            return;
+        }
+        barHidden = false;
+        bar.animate().cancel();
+        bar.setVisibility(View.VISIBLE);
+        bar.animate().translationY(0f).alpha(1f).setDuration(180).start();
+        if (fab != null) {
+            fab.animate().cancel();
+            fab.animate().alpha(0f).setDuration(150).start();
+        }
+    }
+
+    private void hideBar() {
+        if (barHidden || selectionMode || pasteMode != PASTE_NONE || bar.getHeight() == 0) {
+            return;
+        }
+        barHidden = true;
+        bar.animate().cancel();
+        bar.animate().translationY(bar.getHeight()).alpha(0f).setDuration(180).start();
+        if (fab != null) {
+            fab.animate().cancel();
+            fab.animate().alpha(1f).setDuration(150).start();
+        }
+    }
+
     private void applyViewMode() {
         boolean gridMode = Prefs.viewMode(this) == 1;
         grid.setVisibility(gridMode ? View.VISIBLE : View.GONE);
@@ -374,6 +482,10 @@ public class MainActivity extends AppCompatActivity {
         empty.setTextColor(Palette.textDim(this));
         list.setBackgroundColor(background);
         bar.setBackgroundColor(accent);
+        if (fab != null) {
+            fab.setBackground(Palette.circle(this, accent));
+            fab.setColorFilter(onAccent);
+        }
 
         WindowInsetsControllerCompat controller =
                 WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
@@ -593,6 +705,65 @@ public class MainActivity extends AppCompatActivity {
     }
 
     // ---------------------------------------------------------------- selection
+
+    private void showAddMenu(View anchor) {
+        PopupMenu menu = new PopupMenu(this, anchor);
+        menu.getMenu().add(0, 1, 0, R.string.action_new_folder);
+        menu.getMenu().add(0, 2, 1, R.string.action_new_file);
+        if (!clipboard.isEmpty()) {
+            menu.getMenu().add(0, 3, 2, R.string.action_paste_here);
+        }
+        menu.setOnMenuItemClickListener(new PopupMenu.OnMenuItemClickListener() {
+            @Override
+            public boolean onMenuItemClick(MenuItem item) {
+                switch (item.getItemId()) {
+                    case 1:
+                        newFolder();
+                        return true;
+                    case 2:
+                        newFile();
+                        return true;
+                    case 3:
+                        if (pasteMode == PASTE_NONE) {
+                            pasteMode = PASTE_COPY;
+                        }
+                        doPaste();
+                        return true;
+                    default:
+                        return false;
+                }
+            }
+        });
+        menu.show();
+    }
+
+    private void newFile() {
+        if (currentDir == null) {
+            return;
+        }
+        askName(R.string.dialog_new_file, "", R.string.btn_create, new NameCallback() {
+            @Override
+            public void onName(String name) {
+                if (!validName(name)) {
+                    return;
+                }
+                File target = new File(currentDir, name);
+                if (target.exists()) {
+                    Ui.toast(MainActivity.this, getString(R.string.name_in_use));
+                    return;
+                }
+                try {
+                    if (target.createNewFile()) {
+                        showCurrent();
+                    } else {
+                        Ui.toast(MainActivity.this, getString(R.string.failed));
+                    }
+                } catch (Throwable t) {
+                    Ui.toast(MainActivity.this, getString(R.string.failed));
+                }
+            }
+        });
+    }
 
     private void toggle(Item item) {
         String path = item.path();
@@ -922,6 +1093,7 @@ public class MainActivity extends AppCompatActivity {
         }
         selectionMode = !selectedPaths.isEmpty();
         setSelectionMode(selectionMode);
+        showBar();
         notifyBoth();
         updateHeader();
     }
@@ -930,6 +1102,27 @@ public class MainActivity extends AppCompatActivity {
 
     private void openFile(File file) {
         Ui.openFile(this, file);
+    }
+
+    private void handleRowLongClick(Item item) {
+        selectionMode = true;
+        setSelectionMode(true);
+        toggle(item);
+        showBar();
+    }
+
+    private void handleRowClick(Item item) {
+        if (selectionMode) {
+            toggle(item);
+            return;
+        }
+        if (item.file.isDirectory()) {
+            currentDir = item.file;
+            selectedPaths.clear();
+            showCurrent();
+        } else {
+            openItem(item.file);
+        }
     }
 
     private void openItem(final File file) {
@@ -1051,6 +1244,7 @@ public class MainActivity extends AppCompatActivity {
         setSelectionMode(false);
         notifyBoth();
         buildBar();
+        showBar();
         updateHeader();
         Ui.toast(this, mode == PASTE_MOVE ? getString(R.string.op_move_title)
                 : getString(R.string.op_copy_title));
