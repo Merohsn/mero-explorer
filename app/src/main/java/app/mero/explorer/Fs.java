@@ -559,6 +559,64 @@ public final class Fs {
         return written;
     }
 
+    /** Called for every file whose name matches, while the walk is still going. */
+    public interface Hit {
+        void onHit(File file);
+    }
+
+    /**
+     * Walks every root given, depth first, and reports each name that contains the query anywhere,
+     * ignoring case. Hidden names are skipped unless the setting says otherwise, and a folder that
+     * cannot be read is stepped over rather than stopping the walk.
+     */
+    public static void searchAll(List<File> roots, String query, boolean includeHidden, int limit,
+                                 Progress p, Hit hit) {
+        String needle = query.toLowerCase(Locale.US);
+        ArrayDeque<File> queue = new ArrayDeque<>();
+        for (File root : roots) {
+            if (root != null && root.exists()) {
+                queue.add(root);
+            }
+        }
+        int scanned = 0;
+        int found = 0;
+        while (!queue.isEmpty() && found < limit) {
+            if (p != null && p.cancelled()) {
+                throw new Cancelled();
+            }
+            File dir = queue.removeFirst();
+            File[] kids;
+            try {
+                kids = dir.listFiles();
+            } catch (Throwable unreadable) {
+                kids = null;
+            }
+            if (kids == null) {
+                continue;
+            }
+            for (File kid : kids) {
+                scanned++;
+                String name = kid.getName();
+                if (!includeHidden && name.startsWith(".")) {
+                    continue;
+                }
+                if (name.toLowerCase(Locale.US).contains(needle)) {
+                    hit.onHit(kid);
+                    found++;
+                    if (found >= limit) {
+                        break;
+                    }
+                }
+                if (kid.isDirectory()) {
+                    queue.add(kid);
+                }
+                if (p != null && scanned % 400 == 0) {
+                    p.step(name, scanned, -1);
+                }
+            }
+        }
+    }
+
     public static List<File> search(File root, String query, int limit, Progress p) {
         List<File> found = new ArrayList<>();
         String needle = query.toLowerCase(Locale.US);

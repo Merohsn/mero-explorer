@@ -237,4 +237,18 @@
     <string name="btn_always">Always</string>
     <string name="btn_once">Once</string>
     <string name="no_other_app">No other app on this phone can open this type.</string>
+    <string name="search_all">Searching the whole phone</string>
+    <string name="search_needs_access">Search needs access to all files on this phone to look through every folder. Tap Grant access below.</string>
+    <string name="search_stopped">Search stopped</string>
+    <string name="search_count">%1$d found in %2$d groups</string>
+    <string name="group_folders">Folders</string>
+    <string name="group_images">Images</string>
+    <string name="group_videos">Videos</string>
+    <string name="group_audio">Audio</string>
+    <string name="group_documents">Documents</string>
+    <string name="group_archives">Archives</string>
+    <string name="group_apks">APKs</string>
+    <string name="group_other">Other</string>
+    <string name="search_bar_hint">Search this phone</string>
+    <string name="search_count_inline">%1$d found</string>
 </resources>

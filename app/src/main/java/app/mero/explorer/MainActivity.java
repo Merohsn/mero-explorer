@@ -13,7 +13,9 @@ import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
+import android.text.Editable;
 import android.text.InputType;
+import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.MenuItem;
 import android.view.View;
@@ -72,6 +74,18 @@ public class MainActivity extends AppCompatActivity {
     private int appliedAccent = -1;
     private boolean appliedDark;
     private boolean appliedAmoled;
+    private EditText searchBar;
+    private boolean searching;
+    private String searchQuery = "";
+    private int searchToken;
+    private final Runnable searchTick = new Runnable() {
+        @Override
+        public void run() {
+            if (!searchQuery.isEmpty()) {
+                runSearch(searchQuery);
+            }
+        }
+    };
     private androidx.swiperefreshlayout.widget.SwipeRefreshLayout swipeList;
     private androidx.swiperefreshlayout.widget.SwipeRefreshLayout swipeGrid;
 
@@ -142,6 +156,44 @@ public class MainActivity extends AppCompatActivity {
         btnMore = findViewById(R.id.btnMore);
         fab = findViewById(R.id.fab);
         loading = findViewById(R.id.loading);
+        searchBar = findViewById(R.id.searchBar);
+        searchBar.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+            }
+
+            @Override
+            public void afterTextChanged(Editable text) {
+                String query = text.toString().trim();
+                ui.removeCallbacks(searchTick);
+                if (query.isEmpty()) {
+                    if (searching) {
+                        exitSearch();
+                    }
+                    return;
+                }
+                searchQuery = query;
+                ui.postDelayed(searchTick, 350);
+            }
+        });
+        searchBar.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showKeyboard();
+            }
+        });
+        searchBar.setOnFocusChangeListener(new View.OnFocusChangeListener() {
+            @Override
+            public void onFocusChange(View v, boolean hasFocus) {
+                if (hasFocus) {
+                    showKeyboard();
+                }
+            }
+        });
         swipeList = findViewById(R.id.swipeList);
         swipeGrid = findViewById(R.id.swipeGrid);
         tintRefresh(swipeList);
@@ -426,6 +478,10 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void setSelectionMode(boolean mode) {
+        if (searchBar != null) {
+            // The bar steps out of the way while rows are selected.
+            searchBar.setVisibility(mode ? View.GONE : View.VISIBLE);
+        }
         adapter.setSelectionMode(mode);
         if (gridAdapter != null) {
             gridAdapter.setSelectionMode(mode);
@@ -472,6 +528,13 @@ public class MainActivity extends AppCompatActivity {
         bannerButton.setTextColor(onAccent);
 
         empty.setTextColor(Palette.textDim(this));
+        if (searchBar != null) {
+            searchBar.setTextColor(textColour);
+            searchBar.setHintTextColor(Palette.textDim(this));
+            searchBar.setBackground(Palette.rounded(this, Palette.surfaceHigh(this), 14f));
+            searchBar.setPadding(Palette.dp(this, 14), Palette.dp(this, 8),
+                    Palette.dp(this, 14), Palette.dp(this, 8));
+        }
         list.setBackgroundColor(background);
         if (fab != null) {
             fab.setBackground(Palette.circle(this, accent));
@@ -702,6 +765,11 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void updateHeader() {
+        if (searching) {
+            txtTitle.setText(searchQuery);
+            txtSub.setText(getString(R.string.search_count_inline, items.size()));
+            return;
+        }
         if (selectionMode) {
             txtTitle.setText(getString(R.string.selected_count, selectedPaths.size()));
             txtSub.setText(currentDir == null ? getString(R.string.roots_title) : currentDir.getAbsolutePath());
@@ -754,6 +822,101 @@ public class MainActivity extends AppCompatActivity {
             }
         }
         finish();
+    }
+
+    // ---------------------------------------------------------------- search in place
+
+    private void showKeyboard() {
+        try {
+            android.view.inputmethod.InputMethodManager keyboard =
+                    (android.view.inputmethod.InputMethodManager)
+                            getSystemService(INPUT_METHOD_SERVICE);
+            if (keyboard != null) {
+                keyboard.showSoftInput(searchBar, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private List<File> searchRoots() {
+        List<File> out = new ArrayList<>();
+        File primary = Environment.getExternalStorageDirectory();
+        if (primary != null) {
+            out.add(primary);
+        }
+        for (File secondary : secondaryRoots()) {
+            if (!out.contains(secondary)) {
+                out.add(secondary);
+            }
+        }
+        return out;
+    }
+
+    /** The results take the place of the folder while there is something in the bar. */
+    private void runSearch(final String query) {
+        final int token = ++searchToken;
+        searching = true;
+        adapter.setShowPaths(true);
+        if (gridAdapter != null) {
+            gridAdapter.setShowPaths(true);
+        }
+        items.clear();
+        notifyBoth();
+        updateHeader();
+        final List<Item> hits = new ArrayList<>();
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    Fs.searchAll(searchRoots(), query, Prefs.showHidden(MainActivity.this), 400,
+                            new Fs.Progress() {
+                                @Override
+                                public void step(String name, long done, long total) {
+                                }
+
+                                @Override
+                                public boolean cancelled() {
+                                    return token != searchToken;
+                                }
+                            }, new Fs.Hit() {
+                                @Override
+                                public void onHit(File file) {
+                                    synchronized (hits) {
+                                        hits.add(new Item(file));
+                                    }
+                                }
+                            });
+                } catch (Throwable ignored) {
+                }
+                ui.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (token != searchToken || isFinishing()) {
+                            return;
+                        }
+                        items.clear();
+                        synchronized (hits) {
+                            items.addAll(hits);
+                        }
+                        Collections.sort(items, Sorter.comparator(Sorter.NAME, true));
+                        notifyBoth();
+                        applyViewMode();
+                        empty.setVisibility(items.isEmpty() ? View.VISIBLE : View.GONE);
+                        updateHeader();
+                    }
+                });
+            }
+        }).start();
+    }
+
+    private void exitSearch() {
+        searching = false;
+        searchToken++;
+        adapter.setShowPaths(false);
+        if (gridAdapter != null) {
+            gridAdapter.setShowPaths(false);
+        }
+        showCurrent();
     }
 
     // ---------------------------------------------------------------- selection

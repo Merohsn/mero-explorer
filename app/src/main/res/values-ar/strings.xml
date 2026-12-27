@@ -226,4 +226,18 @@
     <string name="btn_always">دائمًا</string>
     <string name="btn_once">مرة واحدة</string>
     <string name="no_other_app">لا يوجد تطبيق آخر على هذا الهاتف يفتح هذا النوع.</string>
+    <string name="search_all">البحث في كل الهاتف</string>
+    <string name="search_needs_access">يحتاج البحث إلى الوصول إلى كل الملفات على هذا الهاتف ليمر على كل المجلدات. اضغط زر منح الوصول أدناه.</string>
+    <string name="search_stopped">توقف البحث</string>
+    <string name="search_count">%1$d نتيجة في %2$d مجموعات</string>
+    <string name="group_folders">المجلدات</string>
+    <string name="group_images">الصور</string>
+    <string name="group_videos">الفيديو</string>
+    <string name="group_audio">الصوت</string>
+    <string name="group_documents">المستندات</string>
+    <string name="group_archives">الأرشيفات</string>
+    <string name="group_apks">ملفات APK</string>
+    <string name="group_other">أخرى</string>
+    <string name="search_bar_hint">ابحث في هذا الهاتف</string>
+    <string name="search_count_inline">%1$d نتيجة</string>
 </resources>
