@@ -134,11 +134,14 @@ class FileListAdapter extends BaseAdapter {
             icon.setClipToOutline(false);
             icon.setBackground(null);
             icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            // Drop the key a pending thumbnail is waiting on, or it lands on the recycled row.
+            icon.setTag(null);
             icon.setImageBitmap(DocIcon.card(docLabel, tile));
         } else {
             icon.setClipToOutline(false);
             icon.setBackground(null);
             icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            icon.setTag(null);
             icon.setImageResource(iconFor(item));
             icon.setColorFilter(item.file.isDirectory()
                     ? Palette.folderColour(context, item.path()) : dim);

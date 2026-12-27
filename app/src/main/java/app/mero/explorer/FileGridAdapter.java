@@ -121,11 +121,14 @@ class FileGridAdapter extends BaseAdapter {
             image.setPadding(pad, pad, pad, pad);
             image.setScaleType(ImageView.ScaleType.FIT_CENTER);
             image.setColorFilter(null);
+            // Drop the key a pending thumbnail is waiting on, or it lands on the recycled tile.
+            image.setTag(null);
             image.setImageBitmap(DocIcon.card(docLabel, Palette.dp(context, 150)));
         } else {
             int pad = Palette.dp(context, 26);
             image.setPadding(pad, pad, pad, pad);
             image.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+            image.setTag(null);
             image.setImageResource(iconFor(item));
             image.setColorFilter(item.file.isDirectory()
                     ? Palette.folderColour(context, item.path()) : dim);
