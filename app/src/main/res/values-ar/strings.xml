@@ -212,4 +212,7 @@
     <string name="action_colour">اللون</string>
     <string name="colour_default">اللون الافتراضي</string>
     <string name="settings_colours_count">%1$d لونًا</string>
+    <string name="page_label">صفحة %1$d</string>
+    <string name="open_in_mero">افتح داخل مستكشف ميرو</string>
+    <string name="open_with_sheet">افتح بواسطة</string>
 </resources>

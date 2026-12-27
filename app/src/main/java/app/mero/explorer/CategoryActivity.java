@@ -118,7 +118,7 @@ public class CategoryActivity extends AppCompatActivity {
                 if (file.isDirectory()) {
                     Ui.openFolder(CategoryActivity.this, file);
                 } else {
-                    Ui.openFile(CategoryActivity.this, file);
+                    Ui.openSheet(CategoryActivity.this, file);
                 }
             }
         };

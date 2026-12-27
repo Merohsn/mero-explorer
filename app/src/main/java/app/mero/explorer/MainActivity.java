@@ -1126,11 +1126,8 @@ public class MainActivity extends AppCompatActivity {
             showCurrent();
             return;
         }
-        if (file.getName().toLowerCase().endsWith(".apk")) {
-            showApkDialog(file);
-            return;
-        }
-        openFile(file);
+        // A tap asks who opens it; it never decides for him.
+        Ui.openSheet(this, file);
     }
 
     private void showApkDialog(final File file) {

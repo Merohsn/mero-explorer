@@ -18,6 +18,7 @@ import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ListView;
 import android.widget.MediaController;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
@@ -31,6 +32,8 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.InputStreamReader;
 import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /** Small, honest viewers: text, images, audio, video and PDF pages, without leaving the app. */
 public class ViewerActivity extends AppCompatActivity {
@@ -46,6 +49,18 @@ public class ViewerActivity extends AppCompatActivity {
     private MediaPlayer player;
     private boolean playing;
 
+    private final Object pdfLock = new Object();
+    private final java.util.HashSet<Integer> pdfPending = new java.util.HashSet<>();
+    private volatile boolean pdfClosed;
+    private volatile int wantedFrom;
+    private volatile int wantedTo = 2;
+    private int pdfWidth;
+    private PdfRenderer pdfRenderer;
+    private ParcelFileDescriptor pdfDescriptor;
+    private ExecutorService pdfWorker;
+    private PdfAdapter pdfAdapter;
+    private android.util.LruCache<Integer, Bitmap> pdfCache;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         Prefs.init(this);
@@ -56,6 +71,13 @@ public class ViewerActivity extends AppCompatActivity {
         header = findViewById(R.id.headerSimple);
         headerTitle = findViewById(R.id.txtSimpleTitle);
         content = findViewById(R.id.viewerContent);
+
+        pdfCache = new android.util.LruCache<Integer, Bitmap>(24 * 1024 * 1024) {
+            @Override
+            protected int sizeOf(Integer key, Bitmap value) {
+                return value.getByteCount();
+            }
+        };
 
         String path = getIntent().getStringExtra(EXTRA_PATH);
         file = path == null ? null : new File(path);
@@ -329,83 +351,170 @@ public class ViewerActivity extends AppCompatActivity {
     // ---------------------------------------------------------------- pdf
 
     private void showPdf() {
-        final LinearLayout pages = new LinearLayout(this);
-        pages.setOrientation(LinearLayout.VERTICAL);
+        final ListView list = new ListView(this);
+        list.setDivider(null);
+        list.setDividerHeight(Palette.dp(this, 8));
         int pad = Palette.dp(this, 8);
-        pages.setPadding(pad, pad, pad, pad);
-
-        ScrollView scroll = new ScrollView(this);
-        scroll.addView(pages);
-        content.addView(scroll, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+        list.setPadding(pad, pad, pad, pad);
+        list.setClipToPadding(false);
+        list.setBackgroundColor(Palette.background(this));
+        content.addView(list, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
 
         final TextView status = message(R.string.viewer_rendering);
         content.addView(status, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
 
-        final int width = getResources().getDisplayMetrics().widthPixels - pad * 2;
-        new Thread(new Runnable() {
+        final int width = Math.max(240,
+                getResources().getDisplayMetrics().widthPixels - pad * 2);
+        pdfWidth = width;
+        pdfWorker = Executors.newSingleThreadExecutor();
+
+        final PdfAdapter adapter = new PdfAdapter();
+        pdfAdapter = adapter;
+        list.setAdapter(adapter);
+        list.setOnScrollListener(new android.widget.AbsListView.OnScrollListener() {
+            @Override
+            public void onScrollStateChanged(android.widget.AbsListView view, int state) {
+            }
+
+            @Override
+            public void onScroll(android.widget.AbsListView view, int first, int visible,
+                                 int total) {
+                // Only the pages on screen and their neighbours are worth rendering.
+                wantedFrom = Math.max(0, first - 1);
+                wantedTo = Math.min(adapter.getCount() - 1, first + visible);
+                adapter.notifyDataSetChanged();
+            }
+        });
+
+        pdfWorker.execute(new Runnable() {
             @Override
             public void run() {
-                PdfRenderer renderer = null;
-                ParcelFileDescriptor descriptor = null;
                 try {
-                    descriptor = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY);
-                    renderer = new PdfRenderer(descriptor);
-                    final int count = renderer.getPageCount();
-                    for (int i = 0; i < count; i++) {
-                        PdfRenderer.Page page = renderer.openPage(i);
-                        int height = (int) ((float) page.getHeight() / page.getWidth() * width);
-                        final Bitmap bitmap = Bitmap.createBitmap(width, Math.max(1, height),
-                                Bitmap.Config.ARGB_8888);
-                        bitmap.eraseColor(Color.WHITE);
-                        page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
-                        page.close();
-                        final int index = i;
-                        ui.post(new Runnable() {
-                            @Override
-                            public void run() {
-                                ImageView view = new ImageView(ViewerActivity.this);
-                                view.setImageBitmap(bitmap);
-                                LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                                        ViewGroup.LayoutParams.MATCH_PARENT,
-                                        ViewGroup.LayoutParams.WRAP_CONTENT);
-                                params.bottomMargin = Palette.dp(ViewerActivity.this, 8);
-                                view.setLayoutParams(params);
-                                view.setContentDescription("page " + (index + 1));
-                                pages.addView(view);
+                    pdfDescriptor = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY);
+                    pdfRenderer = new PdfRenderer(pdfDescriptor);
+                    final int count = pdfRenderer.getPageCount();
+                    ui.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            if (pdfClosed) {
+                                return;
                             }
-                        });
-                    }
-                    ui.post(new Runnable() {
-                        @Override
-                        public void run() {
+                            if (count < 1) {
+                                status.setText(R.string.viewer_empty);
+                                return;
+                            }
+                            adapter.count = count;
+                            adapter.notifyDataSetChanged();
                             status.setVisibility(View.GONE);
-                            headerTitle.setText(file.getName() + "  ·  " + count);
+                            headerTitle.setText(file.getName() + "  \u00b7  " + count);
                         }
                     });
-                } catch (Throwable t) {
+                } catch (Throwable broken) {
                     ui.post(new Runnable() {
                         @Override
                         public void run() {
-                            status.setText(R.string.viewer_failed);
+                            if (!pdfClosed) {
+                                status.setText(R.string.viewer_failed);
+                            }
                         }
                     });
-                } finally {
-                    try {
-                        if (renderer != null) {
-                            renderer.close();
-                        }
-                    } catch (Throwable ignored) {
-                    }
-                    Fs.closeQuietly(descriptor);
                 }
             }
-        }).start();
+        });
+    }
+
+    /** One page per row: drawn when it comes near the screen, kept only while it is worth keeping. */
+    private final class PdfAdapter extends android.widget.BaseAdapter {
+
+        private int count;
+
+        @Override
+        public int getCount() {
+            return count;
+        }
+
+        @Override
+        public Object getItem(int position) {
+            return position;
+        }
+
+        @Override
+        public long getItemId(int position) {
+            return position;
+        }
+
+        @Override
+        public View getView(int position, View convertView, ViewGroup parent) {
+            ImageView view = convertView instanceof ImageView ? (ImageView) convertView
+                    : new ImageView(ViewerActivity.this);
+            view.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            view.setAdjustViewBounds(true);
+            view.setBackgroundColor(Palette.isDark(ViewerActivity.this) ? Color.BLACK : 0xFFE9EBF0);
+            view.setContentDescription(getString(R.string.page_label, position + 1));
+
+            Bitmap cached = pdfCache.get(position);
+            if (cached != null && !cached.isRecycled()) {
+                view.setImageBitmap(cached);
+            } else {
+                view.setImageDrawable(null);
+                requestPage(position);
+            }
+            return view;
+        }
+    }
+
+    private void requestPage(final int index) {
+        final ExecutorService worker = pdfWorker;
+        if (worker == null || pdfClosed || pdfPending.contains(index)) {
+            return;
+        }
+        pdfPending.add(index);
+        worker.execute(new Runnable() {
+            @Override
+            public void run() {
+                Bitmap bitmap = null;
+                synchronized (pdfLock) {
+                    try {
+                        if (!pdfClosed && pdfRenderer != null
+                                && index >= wantedFrom && index <= wantedTo) {
+                            PdfRenderer.Page page = pdfRenderer.openPage(index);
+                            try {
+                                int height = (int) ((float) page.getHeight() / page.getWidth() * pdfWidth);
+                                bitmap = Bitmap.createBitmap(pdfWidth, Math.max(1, height),
+                                        Bitmap.Config.ARGB_8888);
+                                bitmap.eraseColor(Color.WHITE);
+                                page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
+                            } finally {
+                                page.close();
+                            }
+                        }
+                    } catch (Throwable broken) {
+                        bitmap = null;
+                    }
+                }
+                final Bitmap made = bitmap;
+                ui.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        pdfPending.remove(index);
+                        if (pdfClosed || made == null) {
+                            return;
+                        }
+                        pdfCache.put(index, made);
+                        if (pdfAdapter != null) {
+                            pdfAdapter.notifyDataSetChanged();
+                        }
+                    }
+                });
+            }
+        });
     }
 
     @Override
     protected void onDestroy() {
+        closePdf();
         if (player != null) {
             try {
                 player.release();
@@ -414,5 +523,33 @@ public class ViewerActivity extends AppCompatActivity {
             player = null;
         }
         super.onDestroy();
+    }
+
+    /** Everything the PDF viewer holds, let go in the right order: worker, renderer, file, pages. */
+    private void closePdf() {
+        pdfClosed = true;
+        synchronized (pdfLock) {
+            if (pdfWorker != null) {
+                try {
+                    pdfWorker.shutdownNow();
+                } catch (Throwable ignored) {
+                }
+                pdfWorker = null;
+            }
+            if (pdfRenderer != null) {
+                try {
+                    pdfRenderer.close();
+                } catch (Throwable ignored) {
+                }
+                pdfRenderer = null;
+            }
+            if (pdfDescriptor != null) {
+                Fs.closeQuietly(pdfDescriptor);
+                pdfDescriptor = null;
+            }
+        }
+        if (pdfCache != null) {
+            pdfCache.evictAll();
+        }
     }
 }

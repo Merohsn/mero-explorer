@@ -223,4 +223,7 @@
     <string name="action_colour">Colour</string>
     <string name="colour_default">Default colour</string>
     <string name="settings_colours_count">%1$d colours</string>
+    <string name="page_label">Page %1$d</string>
+    <string name="open_in_mero">Open in Mero Explorer</string>
+    <string name="open_with_sheet">Open with</string>
 </resources>
