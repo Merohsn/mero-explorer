@@ -189,6 +189,18 @@ public class SettingsActivity extends AppCompatActivity {
         version.setGravity(Gravity.CENTER);
         version.setPadding(0, Palette.dp(this, 24), 0, 0);
         content.addView(version);
+
+        String timing = Prefs.apkTiming(this);
+        if (timing != null && timing.length() > 0) {
+            TextView measured = new TextView(this);
+            measured.setText(getString(R.string.settings_apk_timing, timing));
+            measured.setTextSize(11);
+            measured.setTextColor(dim);
+            measured.setGravity(Gravity.CENTER);
+            measured.setPadding(Palette.dp(this, 12), Palette.dp(this, 6),
+                    Palette.dp(this, 12), 0);
+            content.addView(measured);
+        }
     }
 
     private void section(int titleRes) {

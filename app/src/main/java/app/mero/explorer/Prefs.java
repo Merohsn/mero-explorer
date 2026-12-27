@@ -150,6 +150,24 @@ public final class Prefs {
         p(context).edit().putString("recent", builder.toString()).apply();
     }
 
+    /** When the APK list last walked the disk, so a second open can skip the walk. */
+    public static void setApkWalkAt(Context context, long value) {
+        p(context).edit().putLong("apkWalkAt", value).apply();
+    }
+
+    public static long apkWalkAt(Context context) {
+        return p(context).getLong("apkWalkAt", 0L);
+    }
+
+    /** The timings of the last APK list open, shown in Settings so the numbers are his own. */
+    public static void setApkTiming(Context context, String value) {
+        p(context).edit().putString("apkTiming", value).apply();
+    }
+
+    public static String apkTiming(Context context) {
+        return p(context).getString("apkTiming", "");
+    }
+
     /** 0 = list, 1 = grid. */
     public static int viewMode(Context context) {
         return p(context).getInt("view", 0);

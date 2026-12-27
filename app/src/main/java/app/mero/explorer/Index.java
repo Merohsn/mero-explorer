@@ -105,7 +105,62 @@ final class Index {
         }
     }
 
+    /** Called for each file the walk finds, so the list can fill in while the walk is running. */
+    interface Sink {
+        void found(File file);
+    }
+
+    /** The disk walk for APKs, reporting each file as it is found. */
+    static List<File> scanApks(Context context, Fs.Progress progress, Sink sink) {
+        return scan(context, APKS, progress, sink);
+    }
+
     private static List<File> scan(Context context, int kind, Fs.Progress progress) {
+        return scan(context, kind, progress, null);
+    }
+
+    /**
+     * The phone's own index of every APK it knows about, which answers in milliseconds instead of
+     * walking the disk. This is what puts the APK list on screen; the walk only fills in behind it.
+     */
+    static List<File> apksFromMedia(Context context) {
+        List<File> out = new ArrayList<>();
+        Cursor cursor = null;
+        try {
+            cursor = context.getContentResolver().query(
+                    MediaStore.Files.getContentUri("external"),
+                    new String[]{MediaStore.Files.FileColumns.DATA},
+                    MediaStore.Files.FileColumns.DISPLAY_NAME + " LIKE ? OR "
+                            + MediaStore.Files.FileColumns.DISPLAY_NAME + " LIKE ? OR "
+                            + MediaStore.Files.FileColumns.DISPLAY_NAME + " LIKE ?",
+                    new String[]{"%.apk", "%.apks", "%.xapk"},
+                    MediaStore.Files.FileColumns.DATE_MODIFIED + " DESC");
+            if (cursor != null) {
+                int column = cursor.getColumnIndex(MediaStore.Files.FileColumns.DATA);
+                while (cursor.moveToNext() && out.size() < RESULT_LIMIT) {
+                    String path = column >= 0 ? cursor.getString(column) : null;
+                    if (path == null || path.isEmpty()) {
+                        continue;
+                    }
+                    File file = new File(path);
+                    if (file.isFile()) {
+                        out.add(file);
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        } finally {
+            if (cursor != null) {
+                try {
+                    cursor.close();
+                } catch (Throwable ignored) {
+                }
+            }
+        }
+        return out;
+    }
+
+    private static List<File> scan(Context context, int kind, Fs.Progress progress, Sink sink) {
         List<File> out = new ArrayList<>();
         List<File> roots = new ArrayList<>();
         File primary = Environment.getExternalStorageDirectory();
@@ -142,9 +197,17 @@ final class Index {
                     continue;
                 }
                 if (child.isDirectory()) {
+                    // Android's own app folders cannot be read without root, and walking them is
+                    // most of the cost of the scan on a phone full of apps.
+                    if (kind == APKS && name.equals("Android")) {
+                        continue;
+                    }
                     queue.add(child);
                 } else if (matches(kind, name)) {
                     out.add(child);
+                    if (sink != null) {
+                        sink.found(child);
+                    }
                 }
                 if (out.size() >= RESULT_LIMIT || visited >= VISIT_LIMIT) {
                     break;

@@ -8,6 +8,7 @@ import android.graphics.Typeface;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.text.format.DateUtils;
 import android.view.Gravity;
 import android.view.LayoutInflater;
@@ -28,9 +29,13 @@ import androidx.appcompat.app.AppCompatActivity;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /** Every APK on the phone, with its own icon, its state against the installed app, and filters. */
 public class ApkListActivity extends AppCompatActivity {
@@ -39,6 +44,15 @@ public class ApkListActivity extends AppCompatActivity {
     private final List<Apk> all = new ArrayList<>();
     private final List<Apk> shown = new ArrayList<>();
     private final Set<Integer> filters = new LinkedHashSet<>();
+    /** How long a disk walk's result is trusted before the list walks again. */
+    private static final long WALK_FRESH_MS = 10 * 60 * 1000L;
+    private final Map<String, Apk> index = new HashMap<>();
+    private final ExecutorService workers = Executors.newFixedThreadPool(3);
+    private int finishedReads;
+    private long started;
+    private long listShownAt = -1;
+    private long indexAt = -1;
+    private long walkAt = -1;
 
     private LinearLayout root;
     private LinearLayout header;
@@ -152,84 +166,250 @@ public class ApkListActivity extends AppCompatActivity {
         }
     }
 
+    /**
+     * The list is drawn from what the last open already knew, before anything is scanned. The
+     * phone's own index of APKs follows within a moment, and the disk walk fills in behind the
+     * list instead of holding it back. The packages inside the files are read after that, a few
+     * at a time, so a row is on screen long before its archive has been opened.
+     */
     private void load() {
-        progress.setVisibility(View.VISIBLE);
-        status.setText(R.string.apk_reading);
+        started = SystemClock.elapsedRealtime();
+        List<Apk> known = Apk.cached(this);
+        if (!known.isEmpty()) {
+            all.clear();
+            all.addAll(known);
+            index.clear();
+            index.putAll(Apk.byPath(known));
+            sortAll();
+            applyFilters();
+            progress.setVisibility(View.GONE);
+            noteListShown();
+        } else {
+            progress.setVisibility(View.VISIBLE);
+            status.setText(R.string.apk_reading);
+        }
+
         new Thread(new Runnable() {
             @Override
             public void run() {
-                final List<File> files = new ArrayList<>();
-                try {
-                    List<File> loaded = Index.load(ApkListActivity.this, Index.APKS, new Fs.Progress() {
-                        @Override
-                        public void step(final String name, long done, long total) {
-                            ui.post(new Runnable() {
-                                @Override
-                                public void run() {
-                                    if (!isFinishing()) {
-                                        status.setText(name);
-                                    }
-                                }
-                            });
-                        }
+                // 1. The phone's own index: every APK it knows about, in milliseconds.
+                List<File> media = Index.apksFromMedia(ApkListActivity.this);
+                indexAt = SystemClock.elapsedRealtime() - started;
+                addFiles(media);
+                pruneMissing(media);
 
+                // 2. The disk walk, filling in behind the list. It is skipped while the list
+                // already knows what the last walk found, so a second open costs nothing.
+                boolean fresh = !all.isEmpty()
+                        && System.currentTimeMillis() - Prefs.apkWalkAt(ApkListActivity.this)
+                        < WALK_FRESH_MS;
+                if (fresh) {
+                    walkAt = indexAt;
+                } else {
+                    List<File> found = new ArrayList<>();
+                    try {
+                        found = Index.scanApks(ApkListActivity.this, new Fs.Progress() {
+                            @Override
+                            public void step(final String name, long done, long total) {
+                                ui.post(new Runnable() {
+                                    @Override
+                                    public void run() {
+                                        if (!isFinishing() && all.isEmpty()) {
+                                            status.setText(name);
+                                        }
+                                    }
+                                });
+                            }
+
+                            @Override
+                            public boolean cancelled() {
+                                return isFinishing();
+                            }
+                        }, new Index.Sink() {
+                            @Override
+                            public void found(File file) {
+                                addFiles(java.util.Collections.singletonList(file));
+                            }
+                        });
+                    } catch (Throwable ignored) {
+                    }
+                    walkAt = SystemClock.elapsedRealtime() - started;
+                    Prefs.setApkWalkAt(ApkListActivity.this, System.currentTimeMillis());
+                    addFiles(found);
+                    // The walk's result is kept even if the list is left before every archive
+                    // has been read, so the next open starts from what was already found.
+                    ui.post(new Runnable() {
                         @Override
-                        public boolean cancelled() {
-                            return isFinishing();
+                        public void run() {
+                            if (!isFinishing()) {
+                                Apk.saveCache(ApkListActivity.this, new ArrayList<>(all));
+                            }
                         }
                     });
-                    files.addAll(loaded.subList(0, Math.min(loaded.size(), 400)));
-                } catch (Throwable ignored) {
                 }
 
-                // The list goes up first, with the file names, and the packages are read behind it.
-                final List<Apk> quick = new ArrayList<>();
-                for (File file : files) {
-                    quick.add(Apk.pending(file));
+                ui.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (!isFinishing()) {
+                            startReads();
+                        }
+                    }
+                });
+            }
+        }).start();
+    }
+
+    /** Rows for files the list does not already carry, on the UI thread. */
+    private void addFiles(final List<File> files) {
+        if (files == null || files.isEmpty()) {
+            return;
+        }
+        ui.post(new Runnable() {
+            @Override
+            public void run() {
+                if (isFinishing()) {
+                    return;
                 }
+                boolean changed = false;
+                for (File file : files) {
+                    String path = file.getAbsolutePath();
+                    if (index.containsKey(path)) {
+                        continue;
+                    }
+                    Apk apk = Apk.pending(file);
+                    index.put(path, apk);
+                    all.add(apk);
+                    changed = true;
+                }
+                if (changed) {
+                    if (all.size() > 600) {
+                        all.subList(600, all.size()).clear();
+                    }
+                    sortAll();
+                    applyFilters();
+                    progress.setVisibility(View.GONE);
+                    noteListShown();
+                }
+            }
+        });
+    }
+
+    /** A row for a file that has been deleted is not a row. */
+    private void pruneMissing(final List<File> media) {
+        ui.post(new Runnable() {
+            @Override
+            public void run() {
+                if (isFinishing() || all.isEmpty()) {
+                    return;
+                }
+                boolean changed = false;
+                for (int i = all.size() - 1; i >= 0; i--) {
+                    File file = all.get(i).file;
+                    if (file.isFile()) {
+                        continue;
+                    }
+                    index.remove(file.getAbsolutePath());
+                    all.remove(i);
+                    changed = true;
+                }
+                if (changed) {
+                    applyFilters();
+                }
+            }
+        });
+    }
+
+    private void noteListShown() {
+        if (listShownAt >= 0) {
+            return;
+        }
+        listShownAt = SystemClock.elapsedRealtime() - started;
+        list.post(new Runnable() {
+            @Override
+            public void run() {
+                noteTimings();
+            }
+        });
+    }
+
+    private void noteTimings() {
+        StringBuilder text = new StringBuilder();
+        text.append("list ").append(seconds(listShownAt));
+        if (indexAt >= 0) {
+            text.append(" \u00b7 index ").append(seconds(indexAt));
+        }
+        if (walkAt >= 0) {
+            text.append(" \u00b7 scan ").append(seconds(walkAt));
+        }
+        if (finishedReads > 0 && finishedReads >= all.size()) {
+            text.append(" \u00b7 read ").append(seconds(SystemClock.elapsedRealtime() - started));
+        }
+        text.append(" \u00b7 ").append(all.size()).append(" rows");
+        Prefs.setApkTiming(this, text.toString());
+    }
+
+    private static String seconds(long millis) {
+        if (millis < 0) {
+            return "?";
+        }
+        return String.format(java.util.Locale.US, "%.2fs", millis / 1000.0);
+    }
+
+    /** Reads the package inside each row's file once, three at a time, behind the list. */
+    private void startReads() {
+        finishedReads = 0;
+        pump();
+    }
+
+    private void pump() {
+        if (isFinishing()) {
+            return;
+        }
+        Apk next = null;
+        for (Apk apk : all) {
+            if (!apk.resolved && !apk.reading) {
+                next = apk;
+                break;
+            }
+        }
+        if (next == null) {
+            Apk.saveCache(ApkListActivity.this, new ArrayList<>(all));
+            applyFilters();
+            noteTimings();
+            return;
+        }
+        final Apk target = next;
+        target.reading = true;
+        try {
+            workers.execute(new Runnable() {
+            @Override
+            public void run() {
+                target.resolve(ApkListActivity.this);
                 ui.post(new Runnable() {
                     @Override
                     public void run() {
                         if (isFinishing()) {
                             return;
                         }
-                        progress.setVisibility(View.GONE);
-                        status.setText(R.string.apk_reading_packages);
-                        all.clear();
-                        all.addAll(quick);
-                        applyFilters();
+                        finishedReads++;
+                        if (finishedReads % 6 == 0 || finishedReads >= all.size()) {
+                            adapter.notifyDataSetChanged();
+                        }
+                        pump();
                     }
                 });
-
-                for (int i = 0; i < files.size(); i++) {
-                    final Apk filled = Apk.read(ApkListActivity.this, files.get(i));
-                    final int done = i + 1;
-                    final boolean last = i == files.size() - 1;
-                    ui.post(new Runnable() {
-                        @Override
-                        public void run() {
-                            if (isFinishing()) {
-                                return;
-                            }
-                            for (int r = 0; r < all.size(); r++) {
-                                if (all.get(r).file.getAbsolutePath()
-                                        .equals(filled.file.getAbsolutePath())) {
-                                    all.set(r, filled);
-                                    break;
-                                }
-                            }
-                            if (done % 12 == 0 || last) {
-                                sortAll();
-                                applyFilters();
-                            }
-                            if (last) {
-                                status.setText(getString(R.string.files_count, shown.size()));
-                            }
-                        }
-                    });
                 }
-            }
-        }).start();
+            });
+        } catch (Throwable stopping) {
+            target.reading = false;
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        workers.shutdownNow();
+        super.onDestroy();
     }
 
     private void showMenu(View anchor) {
@@ -386,7 +566,6 @@ public class ApkListActivity extends AppCompatActivity {
                 view = LayoutInflater.from(ApkListActivity.this).inflate(R.layout.row_apk, parent, false);
             }
             final Apk apk = shown.get(position);
-            int state = Apk.stateFor(ApkListActivity.this, apk.packageName, apk.versionCode);
 
             ImageView icon = view.findViewById(R.id.apkIcon);
             TextView badge = view.findViewById(R.id.apkBadge);
@@ -394,14 +573,18 @@ public class ApkListActivity extends AppCompatActivity {
             TextView detail = view.findViewById(R.id.apkDetail);
             ImageButton menu = view.findViewById(R.id.apkMenu);
 
-            if (apk.icon != null) {
-                icon.setImageDrawable(apk.icon);
+            icon.setColorFilter(null);
+            ApkIcon.bind(ApkListActivity.this, apk, icon);
+            int state = apk.state;
+            int badgeLabel = Apk.labelFor(state);
+            if (badgeLabel == 0) {
+                badge.setText("");
+                badge.setVisibility(View.INVISIBLE);
             } else {
-                icon.setImageResource(R.drawable.ic_apk);
-                icon.setColorFilter(Palette.textDim(ApkListActivity.this));
+                badge.setVisibility(View.VISIBLE);
+                badge.setText(badgeLabel);
+                badge.setBackground(Palette.rounded(ApkListActivity.this, Apk.colourFor(state), 6f));
             }
-            badge.setText(Apk.labelFor(state));
-            badge.setBackground(Palette.rounded(ApkListActivity.this, Apk.colourFor(state), 6f));
 
             name.setText(apk.file.getName());
             name.setTextColor(Palette.text(ApkListActivity.this));

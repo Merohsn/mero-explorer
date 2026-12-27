@@ -112,7 +112,8 @@ final class Actions {
 
         String lower = file.getName().toLowerCase(Locale.US);
         if (!file.isDirectory() && lower.endsWith(".apk")) {
-            Apk apk = Apk.read(activity, file);
+            Apk apk = Apk.pending(file);
+            apk.resolve(activity);
             builder.append('\n');
             builder.append(activity.getString(R.string.info_package)).append(": ")
                     .append(apk.packageName == null ? "?" : apk.packageName).append('\n');

@@ -255,4 +255,5 @@
     <string name="group_by_folder">Group by folder</string>
     <string name="show_all_files">Show all files</string>
     <string name="folder_count">%1$d folders  ·  %2$d files</string>
+    <string name="settings_apk_timing">APK list last open: %1$s</string>
 </resources>
