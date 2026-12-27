@@ -40,6 +40,7 @@ public class CategoryActivity extends AppCompatActivity {
     /** Images and Videos open as the folders they live in, the way the APKs screen gathers APKs. */
     private final List<FolderRow> folders = new ArrayList<>();
     private FolderAdapter folderAdapter;
+    private FolderGridAdapter folderGridAdapter;
     private boolean grouped;
     private LinearLayout root;
     private LinearLayout header;
@@ -148,6 +149,7 @@ public class CategoryActivity extends AppCompatActivity {
         });
         grouped = kind == Index.IMAGES || kind == Index.VIDEOS;
         folderAdapter = new FolderAdapter();
+        folderGridAdapter = new FolderGridAdapter();
         applyViewMode();
         load();
     }
@@ -192,12 +194,20 @@ public class CategoryActivity extends AppCompatActivity {
     }
 
     private void applyViewMode() {
+        boolean gridMode = Prefs.viewMode(this) == 1;
         if (grouped) {
-            grid.setVisibility(View.GONE);
-            findViewById(R.id.categoryList).setVisibility(View.VISIBLE);
+            ListView list = findViewById(R.id.categoryList);
+            list.setVisibility(gridMode ? View.GONE : View.VISIBLE);
+            grid.setVisibility(gridMode ? View.VISIBLE : View.GONE);
+            if (gridMode) {
+                grid.setAdapter(folderGridAdapter);
+                folderGridAdapter.notifyDataSetChanged();
+            } else {
+                list.setAdapter(folderAdapter);
+                folderAdapter.notifyDataSetChanged();
+            }
             return;
         }
-        boolean gridMode = Prefs.viewMode(this) == 1;
         grid.setVisibility(gridMode ? View.VISIBLE : View.GONE);
         findViewById(R.id.categoryList).setVisibility(gridMode ? View.GONE : View.VISIBLE);
     }
@@ -379,21 +389,18 @@ public class CategoryActivity extends AppCompatActivity {
             }
             String path = parent.getAbsolutePath();
             FolderRow row = byPath.get(path);
-            boolean picture = kind == Index.VIDEOS
-                    ? Thumbnails.isVideo(item.file.getName())
-                    : Thumbnails.isImage(item.file.getName());
             if (row == null) {
                 row = new FolderRow(parent, item.file);
                 byPath.put(path, row);
                 folders.add(row);
-            } else if (picture && !row.hasPicture) {
-                row.sample = item.file;
-                row.hasPicture = true;
-            }
-            if (picture) {
-                row.hasPicture = true;
             }
             row.count++;
+            if (row.candidates.size() < 6) {
+                row.candidates.add(item.file);
+            }
+        }
+        for (FolderRow row : folders) {
+            row.sample = firstDecodable(row.candidates);
         }
         java.util.Collections.sort(folders, new java.util.Comparator<FolderRow>() {
             @Override
@@ -420,13 +427,113 @@ public class CategoryActivity extends AppCompatActivity {
 
     private static final class FolderRow {
         final File dir;
+        final List<File> candidates = new ArrayList<>();
         File sample;
-        boolean hasPicture;
         int count;
 
         FolderRow(File dir, File sample) {
             this.dir = dir;
-            this.sample = sample;
+            this.candidates.add(sample);
+        }
+    }
+
+    /** The first of these the phone can really open, so a cover is never blank or a glyph. */
+    private static File firstDecodable(List<File> candidates) {
+        File fallback = null;
+        for (File file : candidates) {
+            String name = file.getName().toLowerCase(java.util.Locale.US);
+            boolean picture = Thumbnails.isImage(name) || Thumbnails.isVideo(name);
+            if (!picture) {
+                continue;
+            }
+            if (fallback == null) {
+                fallback = file;
+            }
+            if (Thumbnails.isVideo(name)) {
+                return file;
+            }
+            android.graphics.BitmapFactory.Options bounds = new android.graphics.BitmapFactory.Options();
+            bounds.inJustDecodeBounds = true;
+            try {
+                android.graphics.BitmapFactory.decodeFile(file.getAbsolutePath(), bounds);
+            } catch (Throwable ignored) {
+            }
+            if (bounds.outWidth > 0 && bounds.outHeight > 0) {
+                return file;
+            }
+        }
+        return fallback;
+    }
+
+    /** The same folder rows as tiles, for grid view. */
+    private final class FolderGridAdapter extends android.widget.BaseAdapter {
+
+        @Override
+        public int getCount() {
+            return folders.size();
+        }
+
+        @Override
+        public Object getItem(int position) {
+            return folders.get(position);
+        }
+
+        @Override
+        public long getItemId(int position) {
+            return position;
+        }
+
+        @Override
+        public View getView(int position, View convertView, ViewGroup parent) {
+            LinearLayout tile = convertView instanceof LinearLayout ? (LinearLayout) convertView
+                    : new LinearLayout(CategoryActivity.this);
+            tile.removeAllViews();
+            tile.setOrientation(LinearLayout.VERTICAL);
+            int pad = Palette.dp(CategoryActivity.this, 4);
+            tile.setPadding(pad, pad, pad, pad);
+            tile.setClickable(true);
+
+            final FolderRow folder = folders.get(position);
+
+            FrameLayout frame = new FrameLayout(CategoryActivity.this);
+            frame.setLayoutParams(new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, Palette.dp(CategoryActivity.this, 104)));
+            frame.setBackground(Palette.rounded(CategoryActivity.this,
+                    Palette.surfaceHigh(CategoryActivity.this), 12f));
+            frame.setClipToOutline(true);
+            ImageView image = new ImageView(CategoryActivity.this);
+            image.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT));
+            image.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            if (folder.sample != null) {
+                Thumbnails.load(CategoryActivity.this, folder.sample,
+                        Palette.dp(CategoryActivity.this, 220), image);
+            }
+            frame.addView(image);
+            tile.addView(frame);
+
+            TextView name = new TextView(CategoryActivity.this);
+            name.setText(folder.dir.getName());
+            name.setTextSize(13);
+            name.setTypeface(name.getTypeface(), android.graphics.Typeface.BOLD);
+            name.setTextColor(Palette.text(CategoryActivity.this));
+            name.setMaxLines(2);
+            name.setPadding(0, Palette.dp(CategoryActivity.this, 4), 0, 0);
+            tile.addView(name);
+
+            TextView detail = new TextView(CategoryActivity.this);
+            detail.setText(getString(R.string.items_count, folder.count));
+            detail.setTextSize(11);
+            detail.setTextColor(Palette.textDim(CategoryActivity.this));
+            tile.addView(detail);
+
+            tile.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    Ui.openFolder(CategoryActivity.this, folder.dir);
+                }
+            });
+            return tile;
         }
     }
 
@@ -474,7 +581,9 @@ public class CategoryActivity extends AppCompatActivity {
             // A picture from that folder, always: never a folder glyph in a collection of pictures.
             image.setImageDrawable(null);
             image.setColorFilter(null);
-            Thumbnails.load(CategoryActivity.this, folder.sample, size, image);
+            if (folder.sample != null) {
+                Thumbnails.load(CategoryActivity.this, folder.sample, size, image);
+            }
             frame.addView(image);
             row.addView(frame);
 
