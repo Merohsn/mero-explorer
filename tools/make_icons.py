@@ -1,62 +1,47 @@
-"""Mero Explorer launcher icon: his artwork whole on a white plate.
+"""Mero Explorer launcher icon: his artwork straight on white.
 
-Same treatment as his MeroPDF icon: a white plate edge to edge, his artwork cut out of its own
-card, centred, at 80% of the plate, corners rounded at 19% of its side, with a soft shadow under
-it. Nothing is cropped, redrawn or recoloured.
+No plate, no card, no shadow: the folder art itself, whole, on the artwork's own white, sized to
+sit inside the adaptive safe zone so no launcher shape cuts it. Nothing cropped, redrawn or
+recoloured.
 """
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageChops, ImageDraw
 
 SRC = "/downloads/92078-2fc4c2d1-cbd77302.jpg"
 RES = "/workspace/mero-explorer/app/src/main/res"
-CARD = (288, 312, 1769, 1808)      # the artwork's own card, measured on the file
-PLATE = (255, 255, 255)            # the white plate he asked for
 SAFE = 0.611                       # the 66dp safe circle as a fraction of the 108dp canvas
-CARD_SHARE = 0.80                  # the card's share of the plate, as in his MeroPDF icon
-CORNER = 0.19                      # the card's corner radius as a share of its side
+ART_SHARE = 0.92                   # the art's share of the safe zone
+PLATE = (255, 255, 255)
 
 im = Image.open(SRC).convert("RGB")
-pic = im.crop(CARD)
-side = max(pic.width, pic.height)
 
-
-def card(canvas_side, share):
-    """His artwork as a rounded card with a soft shadow, on a transparent square."""
-    size = max(1, round(canvas_side * share))
-    art = pic.resize((size, size), Image.LANCZOS)
-    radius = round(size * CORNER)
-
-    mask = Image.new("L", (size * 4, size * 4), 0)
-    ImageDraw.Draw(mask).rounded_rectangle(
-        (0, 0, size * 4 - 1, size * 4 - 1), radius=radius * 4, fill=255)
-    mask = mask.resize((size, size), Image.LANCZOS)
-
-    shadow = Image.new("RGBA", (canvas_side, canvas_side), (0, 0, 0, 0))
-    shadow_mask = Image.new("L", (canvas_side, canvas_side), 0)
-    offset = round(canvas_side * 0.02)
-    ImageDraw.Draw(shadow_mask).rounded_rectangle(
-        ((canvas_side - size) // 2, (canvas_side - size) // 2 + offset,
-         (canvas_side + size) // 2, (canvas_side + size) // 2 + offset),
-        radius=radius, fill=110)
-    shadow_mask = shadow_mask.filter(ImageFilter.GaussianBlur(canvas_side * 0.02))
-    shadow.putalpha(shadow_mask)
-
-    out = Image.new("RGBA", (canvas_side, canvas_side), (0, 0, 0, 0))
-    out.alpha_composite(shadow)
-    art_rgba = art.convert("RGBA")
-    art_rgba.putalpha(mask)
-    out.alpha_composite(art_rgba, ((canvas_side - size) // 2, (canvas_side - size) // 2))
-    return out
+# The art only: the coloured folder, not its card, its frame or its shadow.
+white = ImageChops.difference(im, Image.new("RGB", im.size, PLATE)).convert("L")
+box = white.point(lambda v: 255 if v > 60 else 0).getbbox()
+if box is None:
+    box = (0, 0, im.width, im.height)
+pad = round(max(box[2] - box[0], box[3] - box[1]) * 0.02)
+art = im.crop((max(0, box[0] - pad), max(0, box[1] - pad),
+               min(im.width, box[2] + pad), min(im.height, box[3] + pad)))
+# Square it on white by padding, never by cropping: the art must stay whole.
+side = max(art.width, art.height)
+square = Image.new("RGB", (side, side), PLATE)
+square.paste(art, ((side - art.width) // 2, (side - art.height) // 2))
+art = square
 
 
 def adaptive(canvas):
+    size = max(1, round(canvas * SAFE * ART_SHARE))
+    scaled = art.resize((size, size), Image.LANCZOS)
     out = Image.new("RGBA", (canvas, canvas), (0, 0, 0, 0))
-    out.alpha_composite(card(canvas, SAFE * CARD_SHARE))
+    out.paste(scaled, ((canvas - size) // 2, (canvas - size) // 2))
     return out
 
 
 def legacy(canvas, round_mask=False):
+    size = max(1, round(canvas * 0.86))
+    scaled = art.resize((size, size), Image.LANCZOS)
     out = Image.new("RGBA", (canvas, canvas), PLATE + (255,))
-    out.alpha_composite(card(canvas, CARD_SHARE))
+    out.paste(scaled, ((canvas - size) // 2, (canvas - size) // 2))
     if round_mask:
         mask = Image.new("L", (canvas * 4, canvas * 4), 0)
         ImageDraw.Draw(mask).ellipse((0, 0, canvas * 4 - 1, canvas * 4 - 1), fill=255)
@@ -73,4 +58,4 @@ for d, c in legacy_sizes.items():
     legacy(c).save(f"{RES}/mipmap-{d}/ic_launcher.png")
     legacy(c, True).save(f"{RES}/mipmap-{d}/ic_launcher_round.png")
 
-print("plate", PLATE, "card share", CARD_SHARE, "corner", CORNER)
+print("art box", box, "art side", side, "safe", SAFE, "share", ART_SHARE)

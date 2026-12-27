@@ -178,6 +178,55 @@ public class HomeActivity extends AppCompatActivity {
         memoryIcon.setColorFilter(accent);
         bookmarksTitle.setTextColor(text);
         recentTitle.setTextColor(text);
+
+        // The same rounded bar as the browser: menu, home, the place, the magnifier, the dots.
+        LinearLayout homeBar = findViewById(R.id.homeHeader);
+        homeBar.setBackground(Palette.rounded(this, Palette.primaryContainer(this), 20f));
+        LinearLayout.LayoutParams barParams = (LinearLayout.LayoutParams) homeBar.getLayoutParams();
+        barParams.leftMargin = Palette.dp(this, 10);
+        barParams.rightMargin = Palette.dp(this, 10);
+        barParams.topMargin = Palette.dp(this, 6);
+        homeBar.setLayoutParams(barParams);
+        homeBar.setPadding(Palette.dp(this, 6), Palette.dp(this, 4),
+                Palette.dp(this, 6), Palette.dp(this, 4));
+
+        ImageButton homeMenu = new ImageButton(this);
+        int size = Palette.dp(this, 44);
+        homeMenu.setLayoutParams(new LinearLayout.LayoutParams(size, size));
+        homeMenu.setBackground(null);
+        homeMenu.setPadding(Palette.dp(this, 11), Palette.dp(this, 11),
+                Palette.dp(this, 11), Palette.dp(this, 11));
+        homeMenu.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        homeMenu.setImageResource(R.drawable.ic_menu);
+        homeMenu.setColorFilter(text);
+        final ImageButton dots = findViewById(R.id.btnHomeMore);
+        homeMenu.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                dots.performClick();
+            }
+        });
+        homeBar.addView(homeMenu, 0);
+
+        ImageButton homeMark = new ImageButton(this);
+        homeMark.setLayoutParams(new LinearLayout.LayoutParams(Palette.dp(this, 40),
+                Palette.dp(this, 40)));
+        homeMark.setBackground(null);
+        homeMark.setPadding(Palette.dp(this, 10), Palette.dp(this, 10),
+                Palette.dp(this, 10), Palette.dp(this, 10));
+        homeMark.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        homeMark.setImageResource(R.drawable.ic_home);
+        homeMark.setColorFilter(Palette.accent(this));
+        homeBar.addView(homeMark, 1);
+
+        View underline = new View(this);
+        LinearLayout.LayoutParams lineParams = new LinearLayout.LayoutParams(Palette.dp(this, 64),
+                Palette.dp(this, 3));
+        lineParams.leftMargin = Palette.dp(this, 62);
+        underline.setLayoutParams(lineParams);
+        underline.setBackground(Palette.rounded(this, Palette.accent(this), 2f));
+        ViewGroup homeRoot = findViewById(R.id.homeRoot);
+        homeRoot.addView(underline, homeRoot.indexOfChild(homeBar) + 1);
         TextView recentArrow = findViewById(R.id.txtRecentArrow);
         recentArrow.setTextColor(Palette.accent(this));
         recentArrow.setClickable(true);

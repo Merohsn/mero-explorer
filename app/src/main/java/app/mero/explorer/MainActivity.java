@@ -320,10 +320,35 @@ public class MainActivity extends AppCompatActivity {
             }
         });
 
+        // The bar follows his MiXplorer screenshot: menu, home, the place he is in with an X,
+        // the magnifier and the three dots.
         btnBack.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
+                showMenu(v);
+            }
+        });
+        ImageButton btnHome = findViewById(R.id.btnHome);
+        btnHome.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Intent home = new Intent(MainActivity.this, HomeActivity.class);
+                home.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                startActivity(home);
+            }
+        });
+        findViewById(R.id.btnUp).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
                 goUp();
+            }
+        });
+        findViewById(R.id.btnSearchGo).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                searchBar.setVisibility(View.VISIBLE);
+                searchBar.requestFocus();
+                showKeyboard();
             }
         });
 
@@ -515,7 +540,14 @@ public class MainActivity extends AppCompatActivity {
         int textColour = Palette.text(this);
 
         root.setBackgroundColor(background);
-        header.setBackgroundColor(Palette.primaryContainer(this));
+        header.setBackground(Palette.rounded(this, Palette.primaryContainer(this), 20f));
+        ImageView chipIcon = findViewById(R.id.chipIcon);
+        chipIcon.setColorFilter(accent);
+        View underline = findViewById(R.id.tabUnderline);
+        underline.setBackground(Palette.rounded(this, accent, 2f));
+        ((ImageButton) findViewById(R.id.btnHome)).setColorFilter(textColour);
+        ((ImageButton) findViewById(R.id.btnSearchGo)).setColorFilter(textColour);
+        ((ImageButton) findViewById(R.id.btnUp)).setColorFilter(Palette.textDim(this));
         txtTitle.setTextColor(textColour);
         txtSub.setTextColor(Palette.textDim(this));
         btnBack.setColorFilter(textColour);
