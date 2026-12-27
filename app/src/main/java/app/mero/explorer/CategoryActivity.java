@@ -119,6 +119,10 @@ public class CategoryActivity extends AppCompatActivity {
         AdapterView.OnItemClickListener click = new AdapterView.OnItemClickListener() {
             @Override
             public void onItemClick(AdapterView<?> parent, View view, int position, long id) {
+                if (grouped) {
+                    // The folder rows carry their own click; this list shows folders, not files.
+                    return;
+                }
                 if (position < 0 || position >= items.size()) {
                     return;
                 }
@@ -344,6 +348,12 @@ public class CategoryActivity extends AppCompatActivity {
                                 Prefs.sortAscending(CategoryActivity.this)));
                         groupIntoFolders();
                         notifyBoth();
+                        // Images and Videos show their folders from the first moment, with no
+                        // menu trip needed.
+                        if (grouped) {
+                            showResults();
+                            return;
+                        }
                         if (wasCancelled) {
                             status.setText(R.string.cancelled);
                         } else if (items.isEmpty()) {
