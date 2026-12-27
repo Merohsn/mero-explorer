@@ -4,5 +4,5 @@
     <color name="text_primary">#14141A</color>
     <color name="text_secondary">#5C5C68</color>
     <color name="accent_fallback">#7C4DFF</color>
-    <color name="ic_launcher_background">#F1F4F8</color>
+    <color name="ic_launcher_background">#FFFFFF</color>
 </resources>
