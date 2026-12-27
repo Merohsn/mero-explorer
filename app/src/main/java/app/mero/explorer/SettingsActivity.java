@@ -61,7 +61,7 @@ public class SettingsActivity extends AppCompatActivity {
         int accent = Palette.accent(this);
 
         root.setBackgroundColor(Palette.background(this));
-        header.setBackgroundColor(Palette.surfaceLow(this));
+        header.setBackgroundColor(Palette.primaryContainer(this));
         headerTitle.setTextColor(text);
         ((ImageView) findViewById(R.id.btnSimpleBack)).setColorFilter(text);
 
@@ -69,45 +69,61 @@ public class SettingsActivity extends AppCompatActivity {
         section(R.string.settings_theme_group);
 
         RadioGroup modes = new RadioGroup(this);
-        modes.setOrientation(RadioGroup.HORIZONTAL);
-        modes.setPadding(0, Palette.dp(this, 4), 0, Palette.dp(this, 8));
+        modes.setOrientation(RadioGroup.VERTICAL);
+        modes.setPadding(0, Palette.dp(this, 2), 0, Palette.dp(this, 8));
         int mode = Prefs.nightMode(this);
+        boolean amoled = Prefs.amoled(this) && Palette.isDark(this);
         RadioButton system = modeButton(R.string.theme_system,
-                mode == AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM);
+                !amoled && mode == AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM);
         RadioButton light = modeButton(R.string.theme_light,
-                mode == AppCompatDelegate.MODE_NIGHT_NO);
+                !amoled && mode == AppCompatDelegate.MODE_NIGHT_NO);
         RadioButton dark = modeButton(R.string.theme_dark,
-                mode == AppCompatDelegate.MODE_NIGHT_YES);
+                !amoled && mode == AppCompatDelegate.MODE_NIGHT_YES);
+        RadioButton black = modeButton(R.string.theme_amoled, amoled);
         system.setId(View.generateViewId());
         light.setId(View.generateViewId());
         dark.setId(View.generateViewId());
+        black.setId(View.generateViewId());
         modes.addView(system);
         modes.addView(light);
         modes.addView(dark);
+        modes.addView(black);
         content.addView(row(R.drawable.ic_settings, getString(R.string.settings_dark_mode),
                 getString(R.string.settings_dark_summary), null, null));
         content.addView(modes);
         final int systemId = system.getId();
         final int lightId = light.getId();
         final int darkId = dark.getId();
+        final int blackId = black.getId();
         modes.setOnCheckedChangeListener(new RadioGroup.OnCheckedChangeListener() {
             @Override
             public void onCheckedChanged(RadioGroup group, int checkedId) {
                 int newMode = AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM;
+                boolean wantBlack = false;
                 if (checkedId == lightId) {
                     newMode = AppCompatDelegate.MODE_NIGHT_NO;
                 } else if (checkedId == darkId) {
                     newMode = AppCompatDelegate.MODE_NIGHT_YES;
+                } else if (checkedId == blackId) {
+                    newMode = AppCompatDelegate.MODE_NIGHT_YES;
+                    wantBlack = true;
                 } else if (checkedId != systemId) {
                     return;
                 }
+                boolean wasBlack = Prefs.amoled(SettingsActivity.this);
+                Prefs.setAmoled(SettingsActivity.this, wantBlack);
                 Prefs.setNightMode(SettingsActivity.this, newMode);
                 AppCompatDelegate.setDefaultNightMode(newMode);
+                if (wasBlack != wantBlack) {
+                    // A night mode change rebuilds the screen by itself; going black-on-black
+                    // does not change it, so that one has to ask.
+                    recreate();
+                }
             }
         });
 
         content.addView(row(R.drawable.ic_image, getString(R.string.settings_colour),
-                getString(R.string.items_count, Palette.ACCENTS.length), null, null));
+                getString(R.string.settings_colours_count, Palette.ACCENTS.length), null, null));
         content.addView(swatches());
 
         // ---- General
@@ -192,9 +208,9 @@ public class SettingsActivity extends AppCompatActivity {
         button.setTextColor(Palette.text(this));
         button.setButtonTintList(ColorStateList.valueOf(Palette.accent(this)));
         button.setChecked(checked);
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        button.setLayoutParams(params);
+        button.setPadding(0, Palette.dp(this, 8), 0, Palette.dp(this, 8));
+        button.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
         return button;
     }
 

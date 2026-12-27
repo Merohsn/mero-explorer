@@ -58,7 +58,37 @@ public final class Palette {
     }
 
     public static int background(Context c) {
+        if (isDark(c) && Prefs.amoled(c)) {
+            return 0xFF000000;
+        }
         return isDark(c) ? 0xFF0E0E12 : 0xFFFAFAFB;
+    }
+
+    /** The wash behind a selected row or tile, tinted from the accent. */
+    public static int selection(Context c) {
+        return blend(accent(c), background(c), isDark(c) ? 0.42f : 0.26f);
+    }
+
+    /** Colours a folder can be given from its own menu. */
+    public static final int[] FOLDER_COLOURS = {
+            0xFFE53935, // red
+            0xFFFF7043, // orange
+            0xFFFFB300, // amber
+            0xFF2E9E5B, // green
+            0xFF00A3A3, // teal
+            0xFF1E6FD9, // blue
+            0xFF5E5CE6, // indigo
+            0xFF8E24AA, // purple
+            0xFFD81B60, // pink
+            0xFF6D4C41, // brown
+            0xFF546E7A, // slate
+            0xFF455A64  // blue grey
+    };
+
+    /** The colour of one folder: his own pick for it, or the accent. */
+    public static int folderColour(Context c, String path) {
+        int stored = Prefs.folderColour(c, path);
+        return stored == 0 ? accent(c) : stored;
     }
 
     public static int surface(Context c) {

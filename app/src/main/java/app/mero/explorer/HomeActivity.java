@@ -157,7 +157,7 @@ public class HomeActivity extends AppCompatActivity {
         int accent = Palette.accent(this);
 
         root.setBackgroundColor(Palette.background(this));
-        header.setBackgroundColor(Palette.surfaceLow(this));
+        header.setBackgroundColor(Palette.primaryContainer(this));
         title.setTextColor(text);
         searchButton.setColorFilter(text);
         moreButton.setColorFilter(text);

@@ -80,7 +80,7 @@ public class CategoryActivity extends AppCompatActivity {
             }
 
             @Override
-            public void onRowLongClick(Item item) {
+            public void onRowLongClick(Item item, View anchor) {
                 openItem(item);
             }
         });
@@ -102,7 +102,7 @@ public class CategoryActivity extends AppCompatActivity {
             }
 
             @Override
-            public void onRowLongClick(Item item) {
+            public void onRowLongClick(Item item, View anchor) {
                 openItem(item);
             }
         });
@@ -162,7 +162,7 @@ public class CategoryActivity extends AppCompatActivity {
     private void applyColours() {
         int text = Palette.text(this);
         root.setBackgroundColor(Palette.background(this));
-        header.setBackgroundColor(Palette.surfaceLow(this));
+        header.setBackgroundColor(Palette.primaryContainer(this));
         headerTitle.setTextColor(text);
         ((ImageView) findViewById(R.id.btnSimpleBack)).setColorFilter(text);
         status.setTextColor(Palette.textDim(this));

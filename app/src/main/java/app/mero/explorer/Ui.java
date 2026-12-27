@@ -178,6 +178,12 @@ public final class Ui {
 
     /** Keeps the header under the status bar and the bottom bar above the navigation bar. */
     public static void applyBars(final Activity activity, final View header, final View bar) {
+        applyBars(activity, header, bar, null);
+    }
+
+    /** As above, plus a view that keeps clear of the navigation bar when there is no bottom bar. */
+    public static void applyBars(final Activity activity, final View header, final View bar,
+                                 final View aboveNavigation) {
         WindowCompat.setDecorFitsSystemWindows(activity.getWindow(), false);
         final int headerLeft = header.getPaddingLeft();
         final int headerTop = header.getPaddingTop();
@@ -187,6 +193,7 @@ public final class Ui {
         final int barTop = bar == null ? 0 : bar.getPaddingTop();
         final int barRight = bar == null ? 0 : bar.getPaddingRight();
         final int barBottom = bar == null ? 0 : bar.getPaddingBottom();
+        final int contentBottom = aboveNavigation == null ? 0 : aboveNavigation.getPaddingBottom();
 
         ViewCompat.setOnApplyWindowInsetsListener(activity.getWindow().getDecorView(),
                 new androidx.core.view.OnApplyWindowInsetsListener() {
@@ -199,6 +206,11 @@ public final class Ui {
                         if (bar != null) {
                             bar.setPadding(barLeft + bars.left, barTop, barRight + bars.right,
                                     barBottom + bars.bottom);
+                        }
+                        if (aboveNavigation != null) {
+                            aboveNavigation.setPadding(aboveNavigation.getPaddingLeft(),
+                                    aboveNavigation.getPaddingTop(), aboveNavigation.getPaddingRight(),
+                                    contentBottom + bars.bottom);
                         }
                         return insets;
                     }

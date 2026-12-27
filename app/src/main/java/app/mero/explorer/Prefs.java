@@ -38,6 +38,27 @@ public final class Prefs {
         p(context).edit().putInt("accent", index).apply();
     }
 
+    public static boolean amoled(Context context) {
+        return p(context).getBoolean("amoled", false);
+    }
+
+    public static void setAmoled(Context context, boolean on) {
+        p(context).edit().putBoolean("amoled", on).apply();
+    }
+
+    /** A folder's own colour, 0 when it keeps the accent. */
+    public static int folderColour(Context context, String path) {
+        return p(context).getInt("folder:" + path, 0);
+    }
+
+    public static void setFolderColour(Context context, String path, int colour) {
+        if (colour == 0) {
+            p(context).edit().remove("folder:" + path).apply();
+        } else {
+            p(context).edit().putInt("folder:" + path, colour).apply();
+        }
+    }
+
     public static int nightMode(Context context) {
         return p(context).getInt("night", AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM);
     }

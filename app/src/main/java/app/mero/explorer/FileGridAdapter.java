@@ -100,24 +100,35 @@ class FileGridAdapter extends BaseAdapter {
             glyph.setVisibility(View.GONE);
         }
 
+        String fileName = item.file.getName();
+        String docLabel = item.file.isDirectory() ? null : DocIcon.labelFor(fileName);
+        boolean pdf = docLabel != null && Thumbnails.isPdf(fileName);
         boolean thumbnail = !item.file.isDirectory() && Prefs.thumbnails(context)
-                && (Thumbnails.isImage(item.file.getName()) || Thumbnails.isVideo(item.file.getName()));
+                && (Thumbnails.isImage(fileName) || Thumbnails.isVideo(fileName) || pdf);
 
         image.setBackground(Palette.rounded(context, Palette.surfaceHigh(context), 12f));
         image.setClipToOutline(true);
         if (thumbnail) {
             image.setPadding(0, 0, 0, 0);
-            image.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            image.setScaleType(pdf ? ImageView.ScaleType.FIT_CENTER : ImageView.ScaleType.CENTER_CROP);
             image.setColorFilter(null);
-            image.setImageResource(Thumbnails.isVideo(item.file.getName())
-                    ? R.drawable.ic_video : R.drawable.ic_image);
-            Thumbnails.load(context, item.file, Palette.dp(context, 220), image);
+            image.setImageResource(pdf ? R.drawable.ic_file
+                    : Thumbnails.isVideo(fileName) ? R.drawable.ic_video : R.drawable.ic_image);
+            Thumbnails.load(context, item.file, pdf ? Palette.dp(context, 150) : Palette.dp(context, 220),
+                    image, pdf ? docLabel : null);
+        } else if (docLabel != null) {
+            int pad = Palette.dp(context, 12);
+            image.setPadding(pad, pad, pad, pad);
+            image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            image.setColorFilter(null);
+            image.setImageBitmap(DocIcon.card(docLabel, Palette.dp(context, 150)));
         } else {
             int pad = Palette.dp(context, 26);
             image.setPadding(pad, pad, pad, pad);
             image.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
             image.setImageResource(iconFor(item));
-            image.setColorFilter(item.file.isDirectory() ? accent : dim);
+            image.setColorFilter(item.file.isDirectory()
+                    ? Palette.folderColour(context, item.path()) : dim);
         }
 
         name.setText(item.name());
@@ -141,7 +152,7 @@ class FileGridAdapter extends BaseAdapter {
         } else {
             check.setVisibility(View.GONE);
         }
-        view.setBackgroundColor(isSelected ? Palette.surfaceStrong(context) : Color.TRANSPARENT);
+        view.setBackgroundColor(isSelected ? Palette.selection(context) : Color.TRANSPARENT);
 
         if (clickListener != null) {
             view.setOnClickListener(new View.OnClickListener() {
@@ -153,7 +164,7 @@ class FileGridAdapter extends BaseAdapter {
             view.setOnLongClickListener(new View.OnLongClickListener() {
                 @Override
                 public boolean onLongClick(View v) {
-                    clickListener.onRowLongClick(item);
+                    clickListener.onRowLongClick(item, v);
                     return true;
                 }
             });

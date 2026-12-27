@@ -75,6 +75,7 @@
     <string name="theme_system">النظام</string>
     <string name="theme_light">فاتح</string>
     <string name="theme_dark">داكن</string>
+    <string name="theme_amoled">أموليد</string>
     <string name="settings_colour">لون التمييز</string>
     <string name="settings_crashes">تقارير الأعطال</string>
     <string name="settings_crashes_summary">تقارير يحفظها التطبيق عند حدوث خطأ</string>
@@ -149,14 +150,14 @@
     <string name="viewer_failed">تعذر فتح هذا الملف</string>
     <string name="viewer_rendering">جارٍ عرض الصفحات…</string>
     <string name="install_question">تثبيت %1$s؟</string>
-    <string name="settings_theme_group">المظهر</string>
+    <string name="settings_theme_group">المظاهر</string>
     <string name="settings_general_group">عام</string>
     <string name="settings_dark_mode">الوضع الداكن</string>
-    <string name="settings_dark_summary">اتّباع الهاتف، أو فرض الفاتح أو الداكن</string>
+    <string name="settings_dark_summary">اتّباع الهاتف، أو فرض الفاتح أو الداكن أو الأسود الأموليد</string>
     <string name="settings_hidden">إظهار الملفات المخفية</string>
     <string name="settings_hidden_summary">الأسماء التي تبدأ بنقطة</string>
     <string name="settings_thumbnails">الصور المصغرة</string>
-    <string name="settings_thumbnails_summary">معاينات الصور ولقطات الفيديو في القوائم</string>
+    <string name="settings_thumbnails_summary">معاينات الصور ولقطات الفيديو والصفحة الأولى من PDF</string>
     <string name="settings_viewers">الفتح داخل التطبيق</string>
     <string name="settings_viewers_summary">النصوص والصور والصوت والفيديو وصفحات PDF تُفتح هنا. أي ملف آخر يُفتح بتطبيق آخر.</string>
     <string name="settings_clear_thumbs">مسح ذاكرة الصور المصغرة</string>
@@ -200,4 +201,15 @@
     <string name="preparing_share">جارٍ تجهيز الملف المضغوط…</string>
     <string name="action_new_file">ملف جديد</string>
     <string name="dialog_new_file">اسم الملف الجديد</string>
+    <!-- بلاطات المستندات والقوائم التي حلت محل الشريط السفلي -->
+    <string name="action_select">تحديد</string>
+    <string name="menu_clear_selection">إلغاء التحديد</string>
+    <string name="menu_clear_clipboard">إفراغ الحافظة</string>
+    <string name="dialog_move_to">النقل إلى</string>
+    <string name="btn_move_here">انقل هنا</string>
+    <string name="hint_copied">تم النسخ. افتح المجلد الهدف، اضغط + ثم «لصق هنا».</string>
+    <string name="hint_cut">تم القص. افتح المجلد الهدف، اضغط + ثم «لصق هنا».</string>
+    <string name="action_colour">اللون</string>
+    <string name="colour_default">اللون الافتراضي</string>
+    <string name="settings_colours_count">%1$d لونًا</string>
 </resources>

@@ -82,6 +82,7 @@
     <string name="theme_system">System</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
+    <string name="theme_amoled">AMOLED</string>
     <string name="settings_colour">Accent colour</string>
     <string name="settings_crashes">Crash reports</string>
     <string name="settings_crashes_summary">Reports saved by the app when something goes wrong</string>
@@ -160,14 +161,14 @@
     <string name="viewer_failed">This file could not be opened</string>
     <string name="viewer_rendering">Rendering pages…</string>
     <string name="install_question">Install %1$s?</string>
-    <string name="settings_theme_group">Theme</string>
+    <string name="settings_theme_group">Themes</string>
     <string name="settings_general_group">General</string>
     <string name="settings_dark_mode">Dark mode</string>
-    <string name="settings_dark_summary">Follow the phone, or force light or dark</string>
+    <string name="settings_dark_summary">Follow the phone, or force light, dark or AMOLED black</string>
     <string name="settings_hidden">Show hidden files</string>
     <string name="settings_hidden_summary">Names that start with a dot</string>
     <string name="settings_thumbnails">Thumbnails</string>
-    <string name="settings_thumbnails_summary">Picture previews and video frames in lists</string>
+    <string name="settings_thumbnails_summary">Picture previews, video frames and the first page of PDFs</string>
     <string name="settings_viewers">Open inside the app</string>
     <string name="settings_viewers_summary">Text, pictures, audio, video and PDF pages open here. Anything else opens with another app.</string>
     <string name="settings_clear_thumbs">Clear thumbnail cache</string>
@@ -211,4 +212,15 @@
     <string name="preparing_share">Preparing the archive…</string>
     <string name="action_new_file">New file</string>
     <string name="dialog_new_file">New file name</string>
+    <!-- document tiles and the menus that replaced the bottom bar -->
+    <string name="action_select">Select</string>
+    <string name="menu_clear_selection">Clear selection</string>
+    <string name="menu_clear_clipboard">Clear clipboard</string>
+    <string name="dialog_move_to">Move to</string>
+    <string name="btn_move_here">Move here</string>
+    <string name="hint_copied">Copied. Open the folder you want, tap +, then Paste here.</string>
+    <string name="hint_cut">Cut. Open the folder you want, tap +, then Paste here.</string>
+    <string name="action_colour">Colour</string>
+    <string name="colour_default">Default colour</string>
+    <string name="settings_colours_count">%1$d colours</string>
 </resources>

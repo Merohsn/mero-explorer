@@ -3,9 +3,12 @@ package app.mero.explorer;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
 import android.media.MediaMetadataRetriever;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.ParcelFileDescriptor;
+import android.graphics.pdf.PdfRenderer;
 import android.util.LruCache;
 import android.widget.ImageView;
 
@@ -59,8 +62,22 @@ final class Thumbnails {
      * Loads a thumbnail into the target. The target's tag is used to drop a result that arrived
      * after the row was reused.
      */
+    static boolean isPdf(String name) {
+        return name.toLowerCase().endsWith(".pdf");
+    }
+
     static void load(final Context context, final File file, final int sizePx, final ImageView target) {
-        final String key = file.getAbsolutePath() + "@" + sizePx;
+        load(context, file, sizePx, target, null);
+    }
+
+    /**
+     * Loads a thumbnail into the target. A badge (a document extension) frames the picture with
+     * its coloured band, and a file that will not render falls back to that drawn tile instead of
+     * an empty box.
+     */
+    static void load(final Context context, final File file, final int sizePx, final ImageView target,
+                     final String badge) {
+        final String key = file.getAbsolutePath() + "@" + sizePx + (badge == null ? "" : "#" + badge);
         target.setTag(key);
 
         Bitmap cached = cache().get(key);
@@ -78,7 +95,7 @@ final class Thumbnails {
         POOL.execute(new Runnable() {
             @Override
             public void run() {
-                final Bitmap bitmap = decode(file, sizePx);
+                final Bitmap bitmap = decode(file, sizePx, badge);
                 if (bitmap != null) {
                     cache().put(key, bitmap);
                     writeDisk(context, key, bitmap);
@@ -86,8 +103,13 @@ final class Thumbnails {
                 MAIN.post(new Runnable() {
                     @Override
                     public void run() {
-                        if (key.equals(target.getTag()) && bitmap != null && !bitmap.isRecycled()) {
+                        if (!key.equals(target.getTag())) {
+                            return;
+                        }
+                        if (bitmap != null && !bitmap.isRecycled()) {
                             target.setImageBitmap(bitmap);
+                        } else if (badge != null) {
+                            target.setImageBitmap(DocIcon.card(badge, sizePx));
                         }
                     }
                 });
@@ -95,7 +117,22 @@ final class Thumbnails {
         });
     }
 
-    private static Bitmap decode(File file, int sizePx) {
+    private static Bitmap decode(File file, int sizePx, String badge) {
+        Bitmap page = decodePage(file, sizePx);
+        if (page == null) {
+            return null;
+        }
+        if (badge == null) {
+            return page;
+        }
+        Bitmap framed = DocIcon.compose(badge, page, sizePx);
+        if (framed != page) {
+            page.recycle();
+        }
+        return framed;
+    }
+
+    private static Bitmap decodePage(File file, int sizePx) {
         try {
             if (isImage(file.getName())) {
                 BitmapFactory.Options bounds = new BitmapFactory.Options();
@@ -110,6 +147,9 @@ final class Thumbnails {
                 options.inSampleSize = sample;
                 Bitmap bitmap = BitmapFactory.decodeFile(file.getAbsolutePath(), options);
                 return scale(bitmap, sizePx);
+            }
+            if (isPdf(file.getName())) {
+                return pdfPage(file, sizePx);
             }
             if (isVideo(file.getName())) {
                 MediaMetadataRetriever retriever = new MediaMetadataRetriever();
@@ -128,6 +168,59 @@ final class Thumbnails {
         } catch (Throwable ignored) {
         }
         return null;
+    }
+
+    /** Page one of a PDF, drawn white first so a transparent page does not come out black. */
+    private static Bitmap pdfPage(File file, int sizePx) {
+        ParcelFileDescriptor descriptor = null;
+        PdfRenderer renderer = null;
+        try {
+            descriptor = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY);
+            renderer = new PdfRenderer(descriptor);
+            if (renderer.getPageCount() < 1) {
+                return null;
+            }
+            PdfRenderer.Page page = renderer.openPage(0);
+            try {
+                int target = Math.max(96, Math.min(sizePx * 2, 720));
+                int pageWidth = Math.max(1, page.getWidth());
+                int pageHeight = Math.max(1, page.getHeight());
+                int width;
+                int height;
+                if (pageWidth >= pageHeight) {
+                    width = target;
+                    height = Math.max(1, Math.round(target * (float) pageHeight / pageWidth));
+                } else {
+                    height = target;
+                    width = Math.max(1, Math.round(target * (float) pageWidth / pageHeight));
+                }
+                Bitmap bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+                new Canvas(bitmap).drawColor(0xFFFFFFFF);
+                page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
+                return bitmap;
+            } finally {
+                try {
+                    page.close();
+                } catch (Throwable ignored) {
+                }
+            }
+        } catch (Throwable broken) {
+            // A damaged or locked PDF has no page to show; the caller draws the type tile instead.
+            return null;
+        } finally {
+            if (renderer != null) {
+                try {
+                    renderer.close();
+                } catch (Throwable ignored) {
+                }
+            }
+            if (descriptor != null) {
+                try {
+                    descriptor.close();
+                } catch (Throwable ignored) {
+                }
+            }
+        }
     }
 
     private static Bitmap scale(Bitmap source, int sizePx) {

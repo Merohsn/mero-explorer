@@ -38,7 +38,7 @@ class FileListAdapter extends BaseAdapter {
     interface RowClickListener {
         void onRowClick(Item item);
 
-        void onRowLongClick(Item item);
+        void onRowLongClick(Item item, View anchor);
     }
 
     void setRowMenuListener(RowMenuListener listener) {
@@ -55,7 +55,7 @@ class FileListAdapter extends BaseAdapter {
         this.selected = selected;
         this.accent = Palette.accent(context);
         this.dim = Palette.textDim(context);
-        this.strongSurface = Palette.surfaceStrong(context);
+        this.strongSurface = Palette.selection(context);
     }
 
     void setSelectionMode(boolean mode) {
@@ -115,20 +115,33 @@ class FileListAdapter extends BaseAdapter {
             glyph.setVisibility(View.GONE);
         }
 
+        String fileName = item.file.getName();
+        String docLabel = item.file.isDirectory() ? null : DocIcon.labelFor(fileName);
+        boolean pdf = docLabel != null && Thumbnails.isPdf(fileName);
         boolean thumbnail = !item.file.isDirectory() && Prefs.thumbnails(context)
-                && (Thumbnails.isImage(item.file.getName()) || Thumbnails.isVideo(item.file.getName()));
+                && (Thumbnails.isImage(fileName) || Thumbnails.isVideo(fileName) || pdf);
+        int tile = Palette.dp(context, 44);
         if (thumbnail) {
             icon.setColorFilter(null);
             icon.setClipToOutline(true);
             icon.setBackground(Palette.rounded(context, dim, 8f));
-            icon.setImageResource(Thumbnails.isVideo(item.file.getName())
-                    ? R.drawable.ic_video : R.drawable.ic_image);
-            Thumbnails.load(context, item.file, Palette.dp(context, 44), icon);
+            icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            icon.setImageResource(pdf ? R.drawable.ic_file
+                    : Thumbnails.isVideo(fileName) ? R.drawable.ic_video : R.drawable.ic_image);
+            Thumbnails.load(context, item.file, tile, icon, pdf ? docLabel : null);
+        } else if (docLabel != null) {
+            icon.setColorFilter(null);
+            icon.setClipToOutline(false);
+            icon.setBackground(null);
+            icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            icon.setImageBitmap(DocIcon.card(docLabel, tile));
         } else {
             icon.setClipToOutline(false);
             icon.setBackground(null);
+            icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
             icon.setImageResource(iconFor(item));
-            icon.setColorFilter(item.file.isDirectory() ? accent : dim);
+            icon.setColorFilter(item.file.isDirectory()
+                    ? Palette.folderColour(context, item.path()) : dim);
         }
 
         if (showPaths) {
@@ -180,7 +193,7 @@ class FileListAdapter extends BaseAdapter {
             rowRoot.setOnLongClickListener(new View.OnLongClickListener() {
                 @Override
                 public boolean onLongClick(View v) {
-                    clickListener.onRowLongClick(clickedRow);
+                    clickListener.onRowLongClick(clickedRow, v);
                     return true;
                 }
             });
