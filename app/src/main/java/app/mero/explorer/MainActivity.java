@@ -152,7 +152,7 @@ public class MainActivity extends AppCompatActivity {
                     selectedPaths.clear();
                     showCurrent();
                 } else {
-                    openFile(item.file);
+                    openItem(item.file);
                 }
             }
         });
@@ -702,6 +702,12 @@ public class MainActivity extends AppCompatActivity {
         menu.getMenu().add(0, 6, 5, R.string.action_delete);
         menu.getMenu().add(0, 7, 6, R.string.action_zip);
         String lower = item.file.getName().toLowerCase();
+        if (item.file.isFile()) {
+            menu.getMenu().add(0, 11, 7, R.string.action_open_with);
+        }
+        if (item.file.isFile() && lower.endsWith(".apk")) {
+            menu.getMenu().add(0, 10, 8, R.string.action_install);
+        }
         if (item.file.isFile() && lower.endsWith(".zip")) {
             menu.getMenu().add(0, 8, 7, R.string.action_unzip);
         }
@@ -746,6 +752,12 @@ public class MainActivity extends AppCompatActivity {
                     case 8:
                         selectSingle(item);
                         unzipSelection();
+                        return true;
+                    case 10:
+                        Ui.install(MainActivity.this, item.file);
+                        return true;
+                    case 11:
+                        Ui.openWith(MainActivity.this, item.file);
                         return true;
                     case 9:
                         if (Prefs.bookmarks(MainActivity.this).contains(item.path())) {
@@ -827,6 +839,40 @@ public class MainActivity extends AppCompatActivity {
 
     private void openFile(File file) {
         Ui.openFile(this, file);
+    }
+
+    private void openItem(final File file) {
+        if (file.isDirectory()) {
+            currentDir = file;
+            selectedPaths.clear();
+            showCurrent();
+            return;
+        }
+        if (file.getName().toLowerCase().endsWith(".apk")) {
+            showApkDialog(file);
+            return;
+        }
+        openFile(file);
+    }
+
+    private void showApkDialog(final File file) {
+        new AlertDialog.Builder(this)
+                .setTitle(file.getName())
+                .setMessage(getString(R.string.install_question, file.getName()))
+                .setNeutralButton(R.string.btn_cancel, null)
+                .setNegativeButton(R.string.action_open_with, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        Ui.openWith(MainActivity.this, file);
+                    }
+                })
+                .setPositiveButton(R.string.action_install, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        Ui.install(MainActivity.this, file);
+                    }
+                })
+                .show();
     }
 
     private void openSearch() {

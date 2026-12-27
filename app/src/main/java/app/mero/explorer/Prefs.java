@@ -120,6 +120,22 @@ public final class Prefs {
         p(context).edit().putString("recent", builder.toString()).apply();
     }
 
+    public static boolean thumbnails(Context context) {
+        return p(context).getBoolean("thumbnails", true);
+    }
+
+    public static void setThumbnails(Context context, boolean show) {
+        p(context).edit().putBoolean("thumbnails", show).apply();
+    }
+
+    public static boolean inAppViewers(Context context) {
+        return p(context).getBoolean("viewers", true);
+    }
+
+    public static void setInAppViewers(Context context, boolean enabled) {
+        p(context).edit().putBoolean("viewers", enabled).apply();
+    }
+
     public static boolean showHidden(Context context) {
         return p(context).getBoolean("hidden", false);
     }

@@ -90,8 +90,21 @@ class FileListAdapter extends BaseAdapter {
         name.setText(item.name());
         name.setTextColor(Palette.text(context));
         detail.setTextColor(dim);
-        icon.setImageResource(iconFor(item));
-        icon.setColorFilter(item.file.isDirectory() ? accent : dim);
+        boolean thumbnail = !item.file.isDirectory() && Prefs.thumbnails(context)
+                && (Thumbnails.isImage(item.file.getName()) || Thumbnails.isVideo(item.file.getName()));
+        if (thumbnail) {
+            icon.setColorFilter(null);
+            icon.setClipToOutline(true);
+            icon.setBackground(Palette.rounded(context, dim, 8f));
+            icon.setImageResource(Thumbnails.isVideo(item.file.getName())
+                    ? R.drawable.ic_video : R.drawable.ic_image);
+            Thumbnails.load(context, item.file, Palette.dp(context, 44), icon);
+        } else {
+            icon.setClipToOutline(false);
+            icon.setBackground(null);
+            icon.setImageResource(iconFor(item));
+            icon.setColorFilter(item.file.isDirectory() ? accent : dim);
+        }
 
         if (showPaths) {
             File parentFile = item.file.getParentFile();

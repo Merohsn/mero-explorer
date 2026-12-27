@@ -1,37 +1,33 @@
 package app.mero.explorer;
 
+import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.content.res.ColorStateList;
-import android.graphics.Color;
+import android.graphics.Typeface;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.CompoundButton;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
+import android.widget.Switch;
 import android.widget.TextView;
 
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.app.AppCompatDelegate;
 
+/** Theme, then General, grouped the way the reference he sent is grouped. */
 public class SettingsActivity extends AppCompatActivity {
 
     private LinearLayout root;
     private LinearLayout header;
-    private LinearLayout swatchContainer;
-    private RadioGroup themeGroup;
-    private RadioButton themeSystem;
-    private RadioButton themeLight;
-    private RadioButton themeDark;
-    private TextView labelTheme;
-    private TextView labelColour;
-    private TextView rowCrashes;
-    private TextView rowAbout;
-    private TextView version;
+    private LinearLayout content;
     private TextView headerTitle;
 
     @Override
@@ -43,16 +39,7 @@ public class SettingsActivity extends AppCompatActivity {
         root = findViewById(R.id.settingsRoot);
         header = findViewById(R.id.headerSimple);
         headerTitle = findViewById(R.id.txtSimpleTitle);
-        swatchContainer = findViewById(R.id.swatchContainer);
-        themeGroup = findViewById(R.id.themeGroup);
-        themeSystem = findViewById(R.id.themeSystem);
-        themeLight = findViewById(R.id.themeLight);
-        themeDark = findViewById(R.id.themeDark);
-        labelTheme = findViewById(R.id.lblTheme);
-        labelColour = findViewById(R.id.lblColour);
-        rowCrashes = findViewById(R.id.rowCrashes);
-        rowAbout = findViewById(R.id.rowAbout);
-        version = findViewById(R.id.txtVersion);
+        content = findViewById(R.id.settingsContent);
 
         Ui.padRoot(this, root);
         headerTitle.setText(R.string.settings_title);
@@ -63,107 +50,255 @@ public class SettingsActivity extends AppCompatActivity {
             }
         });
 
-        applyColours();
-        buildSwatches();
+        build();
+    }
 
+    private void build() {
+        content.removeAllViews();
+
+        int text = Palette.text(this);
+        int dim = Palette.textDim(this);
+        int accent = Palette.accent(this);
+
+        root.setBackgroundColor(Palette.background(this));
+        header.setBackgroundColor(Palette.surfaceLow(this));
+        headerTitle.setTextColor(text);
+        ((ImageView) findViewById(R.id.btnSimpleBack)).setColorFilter(text);
+
+        // ---- Theme
+        section(R.string.settings_theme_group);
+
+        RadioGroup modes = new RadioGroup(this);
+        modes.setOrientation(RadioGroup.HORIZONTAL);
+        modes.setPadding(0, Palette.dp(this, 4), 0, Palette.dp(this, 8));
         int mode = Prefs.nightMode(this);
-        if (mode == AppCompatDelegate.MODE_NIGHT_YES) {
-            themeGroup.check(R.id.themeDark);
-        } else if (mode == AppCompatDelegate.MODE_NIGHT_NO) {
-            themeGroup.check(R.id.themeLight);
-        } else {
-            themeGroup.check(R.id.themeSystem);
-        }
-        themeGroup.setOnCheckedChangeListener(new RadioGroup.OnCheckedChangeListener() {
+        RadioButton system = modeButton(R.string.theme_system,
+                mode == AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM);
+        RadioButton light = modeButton(R.string.theme_light,
+                mode == AppCompatDelegate.MODE_NIGHT_NO);
+        RadioButton dark = modeButton(R.string.theme_dark,
+                mode == AppCompatDelegate.MODE_NIGHT_YES);
+        system.setId(View.generateViewId());
+        light.setId(View.generateViewId());
+        dark.setId(View.generateViewId());
+        modes.addView(system);
+        modes.addView(light);
+        modes.addView(dark);
+        content.addView(row(R.drawable.ic_settings, getString(R.string.settings_dark_mode),
+                getString(R.string.settings_dark_summary), null, null));
+        content.addView(modes);
+        final int systemId = system.getId();
+        final int lightId = light.getId();
+        final int darkId = dark.getId();
+        modes.setOnCheckedChangeListener(new RadioGroup.OnCheckedChangeListener() {
             @Override
             public void onCheckedChanged(RadioGroup group, int checkedId) {
                 int newMode = AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM;
-                if (checkedId == R.id.themeLight) {
+                if (checkedId == lightId) {
                     newMode = AppCompatDelegate.MODE_NIGHT_NO;
-                } else if (checkedId == R.id.themeDark) {
+                } else if (checkedId == darkId) {
                     newMode = AppCompatDelegate.MODE_NIGHT_YES;
+                } else if (checkedId != systemId) {
+                    return;
                 }
                 Prefs.setNightMode(SettingsActivity.this, newMode);
                 AppCompatDelegate.setDefaultNightMode(newMode);
             }
         });
 
-        rowCrashes.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                startActivity(new Intent(SettingsActivity.this, CrashesActivity.class));
-            }
-        });
-        rowAbout.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                startActivity(new Intent(SettingsActivity.this, AboutActivity.class));
-            }
-        });
+        content.addView(row(R.drawable.ic_image, getString(R.string.settings_colour),
+                getString(R.string.items_count, Palette.ACCENTS.length), null, null));
+        content.addView(swatches());
 
+        // ---- General
+        section(R.string.settings_general_group);
+
+        content.addView(switchRow(R.drawable.ic_eye, R.string.settings_hidden,
+                R.string.settings_hidden_summary, Prefs.showHidden(this),
+                new CompoundButton.OnCheckedChangeListener() {
+                    @Override
+                    public void onCheckedChanged(CompoundButton button, boolean checked) {
+                        Prefs.setShowHidden(SettingsActivity.this, checked);
+                    }
+                }));
+
+        content.addView(switchRow(R.drawable.ic_image, R.string.settings_thumbnails,
+                R.string.settings_thumbnails_summary, Prefs.thumbnails(this),
+                new CompoundButton.OnCheckedChangeListener() {
+                    @Override
+                    public void onCheckedChanged(CompoundButton button, boolean checked) {
+                        Prefs.setThumbnails(SettingsActivity.this, checked);
+                    }
+                }));
+
+        content.addView(switchRow(R.drawable.ic_file, R.string.settings_viewers,
+                R.string.settings_viewers_summary, Prefs.inAppViewers(this),
+                new CompoundButton.OnCheckedChangeListener() {
+                    @Override
+                    public void onCheckedChanged(CompoundButton button, boolean checked) {
+                        Prefs.setInAppViewers(SettingsActivity.this, checked);
+                    }
+                }));
+
+        content.addView(row(R.drawable.ic_clean, getString(R.string.settings_clear_thumbs), null, null,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        Thumbnails.clearDisk(SettingsActivity.this);
+                        Ui.toast(SettingsActivity.this, getString(R.string.settings_cleared));
+                    }
+                }));
+
+        content.addView(row(R.drawable.ic_crash, getString(R.string.settings_crashes),
+                getString(R.string.settings_crashes_summary), null, new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        startActivity(new Intent(SettingsActivity.this, CrashesActivity.class));
+                    }
+                }));
+
+        content.addView(row(R.drawable.ic_info, getString(R.string.settings_about), null, null,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        startActivity(new Intent(SettingsActivity.this, AboutActivity.class));
+                    }
+                }));
+
+        TextView version = new TextView(this);
         version.setText(getString(R.string.settings_version, versionName()));
+        version.setTextSize(12);
+        version.setTextColor(dim);
+        version.setGravity(Gravity.CENTER);
+        version.setPadding(0, Palette.dp(this, 24), 0, 0);
+        content.addView(version);
     }
 
-    private String versionName() {
-        try {
-            PackageInfo info = getPackageManager().getPackageInfo(getPackageName(), 0);
-            return info.versionName == null ? "?" : info.versionName;
-        } catch (Throwable t) {
-            return "?";
+    private void section(int titleRes) {
+        TextView view = new TextView(this);
+        view.setText(titleRes);
+        view.setTextSize(14);
+        view.setTypeface(view.getTypeface(), Typeface.BOLD);
+        view.setTextColor(Palette.accent(this));
+        view.setPadding(Palette.dp(this, 4), Palette.dp(this, 22), 0, Palette.dp(this, 6));
+        content.addView(view);
+    }
+
+    private RadioButton modeButton(int labelRes, boolean checked) {
+        RadioButton button = new RadioButton(this);
+        button.setText(labelRes);
+        button.setTextSize(14);
+        button.setTypeface(button.getTypeface(), Typeface.BOLD);
+        button.setTextColor(Palette.text(this));
+        button.setButtonTintList(ColorStateList.valueOf(Palette.accent(this)));
+        button.setChecked(checked);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        button.setLayoutParams(params);
+        return button;
+    }
+
+    private View row(int iconRes, String title, String subtitle, View accessory,
+                     View.OnClickListener click) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.HORIZONTAL);
+        box.setGravity(Gravity.CENTER_VERTICAL);
+        box.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+        box.setBackground(Palette.rounded(this, Palette.surfaceHigh(this), 16f));
+        int pad = Palette.dp(this, 14);
+        box.setPadding(pad, pad, pad, pad);
+        LinearLayout.LayoutParams boxParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        boxParams.bottomMargin = Palette.dp(this, 6);
+        box.setLayoutParams(boxParams);
+
+        if (iconRes != 0) {
+            ImageView icon = new ImageView(this);
+            int size = Palette.dp(this, 24);
+            icon.setLayoutParams(new LinearLayout.LayoutParams(size, size));
+            icon.setImageResource(iconRes);
+            icon.setColorFilter(Palette.accent(this));
+            box.addView(icon);
         }
+
+        LinearLayout texts = new LinearLayout(this);
+        texts.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams textParams = new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        textParams.leftMargin = iconRes != 0 ? Palette.dp(this, 14) : 0;
+        texts.setLayoutParams(textParams);
+
+        TextView titleView = new TextView(this);
+        titleView.setText(title);
+        titleView.setTextSize(16);
+        titleView.setTypeface(titleView.getTypeface(), Typeface.BOLD);
+        titleView.setTextColor(Palette.text(this));
+        texts.addView(titleView);
+
+        if (subtitle != null && !subtitle.isEmpty()) {
+            TextView subtitleView = new TextView(this);
+            subtitleView.setText(subtitle);
+            subtitleView.setTextSize(13);
+            subtitleView.setTextColor(Palette.textDim(this));
+            subtitleView.setPadding(0, Palette.dp(this, 2), 0, 0);
+            texts.addView(subtitleView);
+        }
+        box.addView(texts);
+
+        if (accessory != null) {
+            box.addView(accessory);
+        }
+        if (click != null) {
+            box.setClickable(true);
+            Ui.setSelectableBackground(this, box);
+            box.setOnClickListener(click);
+        }
+        return box;
     }
 
-    private void applyColours() {
-        int textColour = Palette.text(this);
-        int accent = Palette.accent(this);
-        root.setBackgroundColor(Palette.background(this));
-        header.setBackgroundColor(Palette.surface(this));
-        headerTitle.setTextColor(textColour);
-        findViewById(R.id.btnSimpleBack).setBackgroundColor(Color.TRANSPARENT);
-        ((ImageView) findViewById(R.id.btnSimpleBack)).setColorFilter(textColour);
-
-        labelTheme.setTextColor(textColour);
-        labelColour.setTextColor(textColour);
-        rowCrashes.setTextColor(textColour);
-        rowAbout.setTextColor(textColour);
-        version.setTextColor(Palette.textDim(this));
-        ColorStateList tint = ColorStateList.valueOf(accent);
-        themeSystem.setTextColor(textColour);
-        themeLight.setTextColor(textColour);
-        themeDark.setTextColor(textColour);
-        themeSystem.setButtonTintList(tint);
-        themeLight.setButtonTintList(tint);
-        themeDark.setButtonTintList(tint);
+    private View switchRow(int iconRes, int titleRes, int subtitleRes, boolean checked,
+                           CompoundButton.OnCheckedChangeListener listener) {
+        Switch toggle = new Switch(this);
+        toggle.setChecked(checked);
+        toggle.setButtonTintList(ColorStateList.valueOf(Palette.accent(this)));
+        toggle.setThumbTintList(ColorStateList.valueOf(Palette.accent(this)));
+        toggle.setTrackTintList(ColorStateList.valueOf(Palette.track(this)));
+        toggle.setOnCheckedChangeListener(listener);
+        return row(iconRes, getString(titleRes), getString(subtitleRes), toggle, null);
     }
 
-    private void buildSwatches() {
-        swatchContainer.removeAllViews();
-        LinearLayout row = null;
-        int perRow = 4;
+    private View swatches() {
+        LinearLayout grid = new LinearLayout(this);
+        grid.setOrientation(LinearLayout.VERTICAL);
+        grid.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+        grid.setPadding(0, Palette.dp(this, 6), 0, Palette.dp(this, 6));
+
+        LinearLayout line = null;
+        int perRow = 6;
         for (int i = 0; i < Palette.ACCENTS.length; i++) {
             if (i % perRow == 0) {
-                row = new LinearLayout(this);
-                row.setOrientation(LinearLayout.HORIZONTAL);
-                row.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                line = new LinearLayout(this);
+                line.setOrientation(LinearLayout.HORIZONTAL);
+                line.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.WRAP_CONTENT));
-                swatchContainer.addView(row);
+                grid.addView(line);
             }
-            row.addView(swatch(i));
+            line.addView(swatch(i));
         }
+        return grid;
     }
 
     private View swatch(final int index) {
         FrameLayout holder = new FrameLayout(this);
-        LinearLayout.LayoutParams holderParams = new LinearLayout.LayoutParams(0,
-                Palette.dp(this, 56), 1f);
-        holder.setLayoutParams(holderParams);
+        holder.setLayoutParams(new LinearLayout.LayoutParams(0, Palette.dp(this, 54), 1f));
         Ui.setSelectableBorderless(this, holder);
         holder.setClickable(true);
 
         View circle = new View(this);
-        int size = Palette.dp(this, 44);
-        FrameLayout.LayoutParams circleParams = new FrameLayout.LayoutParams(size, size, Gravity.CENTER);
-        circle.setLayoutParams(circleParams);
+        int size = Palette.dp(this, 42);
+        circle.setLayoutParams(new FrameLayout.LayoutParams(size, size, Gravity.CENTER));
         circle.setBackground(Palette.circle(this, Palette.ACCENTS[index]));
         holder.addView(circle);
 
@@ -181,9 +316,19 @@ public class SettingsActivity extends AppCompatActivity {
             @Override
             public void onClick(View v) {
                 Prefs.setAccentIndex(SettingsActivity.this, index);
+                build();
                 recreate();
             }
         });
         return holder;
+    }
+
+    private String versionName() {
+        try {
+            PackageInfo info = getPackageManager().getPackageInfo(getPackageName(), 0);
+            return info.versionName == null ? "?" : info.versionName;
+        } catch (Throwable t) {
+            return "?";
+        }
     }
 }

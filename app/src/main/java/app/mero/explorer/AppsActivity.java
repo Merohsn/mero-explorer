@@ -202,17 +202,19 @@ public class AppsActivity extends AppCompatActivity {
         public View getView(int position, View convertView, ViewGroup parent) {
             View view = convertView;
             if (view == null) {
-                view = LayoutInflater.from(AppsActivity.this).inflate(R.layout.row_file, parent, false);
+                view = LayoutInflater.from(AppsActivity.this).inflate(R.layout.row_apk, parent, false);
             }
             final AppRow row = apps.get(position);
-            ImageView icon = view.findViewById(R.id.rowIcon);
-            TextView name = view.findViewById(R.id.rowName);
-            TextView detail = view.findViewById(R.id.rowDetail);
-            ImageButton menu = view.findViewById(R.id.rowMenu);
-            view.findViewById(R.id.rowCheck).setVisibility(View.GONE);
+            ImageView icon = view.findViewById(R.id.apkIcon);
+            TextView badge = view.findViewById(R.id.apkBadge);
+            TextView name = view.findViewById(R.id.apkName);
+            TextView detail = view.findViewById(R.id.apkDetail);
+            ImageButton menu = view.findViewById(R.id.apkMenu);
 
             icon.setImageDrawable(row.icon);
             icon.setColorFilter(null);
+            badge.setText(R.string.apk_installed);
+            badge.setBackground(Palette.rounded(AppsActivity.this, Apk.colourFor(Apk.INSTALLED), 6f));
             name.setText(row.label);
             name.setTextColor(Palette.text(AppsActivity.this));
             detail.setText(row.packageName);

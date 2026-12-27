@@ -33,8 +33,43 @@ public final class Ui {
         Toast.makeText(context, message, Toast.LENGTH_SHORT).show();
     }
 
-    /** Opens a file with whichever app handles it, through our read-only provider. */
+    /** True when the app has a small viewer of its own for this file. */
+    public static boolean canView(File file) {
+        if (file == null || !file.isFile()) {
+            return false;
+        }
+        String name = file.getName().toLowerCase();
+        if (Thumbnails.isImage(name) || Thumbnails.isVideo(name)) {
+            return true;
+        }
+        return name.endsWith(".pdf") || name.endsWith(".txt") || name.endsWith(".log")
+                || name.endsWith(".md") || name.endsWith(".json") || name.endsWith(".xml")
+                || name.endsWith(".csv") || name.endsWith(".ini") || name.endsWith(".conf")
+                || name.endsWith(".mp3") || name.endsWith(".m4a") || name.endsWith(".wav")
+                || name.endsWith(".ogg") || name.endsWith(".flac") || name.endsWith(".aac");
+    }
+
+    /** Opens in the app's own viewer when it has one, otherwise hands the file to another app. */
     public static void openFile(android.app.Activity activity, File file) {
+        if (file == null || !file.exists()) {
+            toast(activity, activity.getString(R.string.nothing_to_open));
+            return;
+        }
+        Prefs.addRecent(activity, file.getAbsolutePath());
+        if (Prefs.inAppViewers(activity) && canView(file)) {
+            Intent intent = new Intent(activity, ViewerActivity.class);
+            intent.putExtra(ViewerActivity.EXTRA_PATH, file.getAbsolutePath());
+            try {
+                activity.startActivity(intent);
+                return;
+            } catch (Exception ignored) {
+            }
+        }
+        openWith(activity, file);
+    }
+
+    /** The system route: whichever app on the phone handles this type. */
+    public static void openWith(android.app.Activity activity, File file) {
         if (file == null || !file.exists()) {
             toast(activity, activity.getString(R.string.nothing_to_open));
             return;
@@ -49,6 +84,19 @@ public final class Ui {
             toast(activity, activity.getString(R.string.nothing_to_open));
         } catch (Exception e) {
             toast(activity, activity.getString(R.string.nothing_to_open));
+        }
+    }
+
+    /** Hands an APK to the system installer with a read grant for just that file. */
+    public static void install(android.app.Activity activity, File file) {
+        Intent intent = new Intent(Intent.ACTION_VIEW);
+        intent.setDataAndType(ExplorerProvider.uriFor(file),
+                "application/vnd.android.package-archive");
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            activity.startActivity(intent);
+        } catch (Exception e) {
+            toast(activity, activity.getString(R.string.failed));
         }
     }
 

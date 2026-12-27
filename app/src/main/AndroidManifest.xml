@@ -47,6 +47,16 @@
             android:label="@string/category_apps" />
 
         <activity
+            android:name=".ApkListActivity"
+            android:exported="false"
+            android:label="@string/category_apks" />
+
+        <activity
+            android:name=".ViewerActivity"
+            android:exported="false"
+            android:label="@string/app_name" />
+
+        <activity
             android:name=".RecycleBinActivity"
             android:exported="false"
             android:label="@string/bin_title" />

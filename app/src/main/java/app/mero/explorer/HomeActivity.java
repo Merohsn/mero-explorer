@@ -467,7 +467,7 @@ public class HomeActivity extends AppCompatActivity {
                 startCategory(Index.DOCUMENTS);
                 return;
             case 6:
-                startCategory(Index.APKS);
+                startActivity(new Intent(this, ApkListActivity.class));
                 return;
             case 7:
                 startCategory(Index.RECENT);

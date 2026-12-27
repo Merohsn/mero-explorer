@@ -23,7 +23,19 @@ public final class Palette {
             0xFFE53935, // red
             0xFFD81B60, // pink
             0xFF8E24AA, // purple
-            0xFF546E7A  // slate
+            0xFF546E7A, // slate
+            0xFF651FFF, // deep violet
+            0xFF2979FF, // bright blue
+            0xFF0091EA, // sky
+            0xFF00BFA5, // mint
+            0xFF00C853, // emerald
+            0xFF9E9D24, // olive
+            0xFFFF8F00, // dark amber
+            0xFFFF3D00, // deep orange
+            0xFFC62828, // dark red
+            0xFFF06292, // rose
+            0xFF6A1B9A, // deep purple
+            0xFF455A64  // blue grey
     };
 
     private Palette() {
