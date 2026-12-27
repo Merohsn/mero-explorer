@@ -26,6 +26,7 @@ public class MeroApp extends Application {
         super.onCreate();
         try {
             Prefs.init(this);
+            Listing.init(this);
             AppCompatDelegate.setDefaultNightMode(Prefs.nightMode(this));
         } catch (Throwable ignored) {
         }
