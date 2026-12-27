@@ -251,4 +251,8 @@
     <string name="group_other">Other</string>
     <string name="search_bar_hint">Search this phone</string>
     <string name="search_count_inline">%1$d found</string>
+    <string name="apk_reading_packages">Reading the packages…</string>
+    <string name="group_by_folder">Group by folder</string>
+    <string name="show_all_files">Show all files</string>
+    <string name="folder_count">%1$d folders  ·  %2$d files</string>
 </resources>

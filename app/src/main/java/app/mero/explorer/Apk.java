@@ -22,17 +22,40 @@ final class Apk {
     final String label;
     final Drawable icon;
     final int state;
+    /** False until the package inside the file has actually been read. */
+    final boolean resolved;
 
-    private Apk(File file, String packageName, long versionCode, String label, Drawable icon, int state) {
+    /** What a folder of APKs can show before a single package has been opened. */
+    private static final java.util.HashMap<String, Apk> CACHE = new java.util.HashMap<>();
+
+    private Apk(File file, String packageName, long versionCode, String label, Drawable icon,
+                int state, boolean resolved) {
         this.file = file;
         this.packageName = packageName;
         this.versionCode = versionCode;
         this.label = label;
         this.icon = icon;
         this.state = state;
+        this.resolved = resolved;
+    }
+
+    /** A row that can be drawn at once: the file's own name and nothing read from inside it. */
+    static Apk pending(File file) {
+        return new Apk(file, null, -1, file.getName(), null, NOT_INSTALLED, false);
+    }
+
+    private static String keyFor(File file) {
+        return file.getAbsolutePath() + "|" + file.length() + "|" + file.lastModified();
     }
 
     static Apk read(Context context, File file) {
+        String key = keyFor(file);
+        synchronized (CACHE) {
+            Apk remembered = CACHE.get(key);
+            if (remembered != null) {
+                return remembered;
+            }
+        }
         PackageManager manager = context.getPackageManager();
         String packageName = null;
         long versionCode = -1;
@@ -61,7 +84,14 @@ final class Apk {
         if (label == null) {
             label = file.getName();
         }
-        return new Apk(file, packageName, versionCode, label, icon, state);
+        Apk made = new Apk(file, packageName, versionCode, label, icon, state, true);
+        synchronized (CACHE) {
+            if (CACHE.size() > 400) {
+                CACHE.clear();
+            }
+            CACHE.put(key, made);
+        }
+        return made;
     }
 
     /** Compares one APK with the same package on the phone, right now. */

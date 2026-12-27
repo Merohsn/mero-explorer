@@ -158,9 +158,9 @@ public class ApkListActivity extends AppCompatActivity {
         new Thread(new Runnable() {
             @Override
             public void run() {
-                List<Apk> found = new ArrayList<>();
+                final List<File> files = new ArrayList<>();
                 try {
-                    List<File> files = Index.load(ApkListActivity.this, Index.APKS, new Fs.Progress() {
+                    List<File> loaded = Index.load(ApkListActivity.this, Index.APKS, new Fs.Progress() {
                         @Override
                         public void step(final String name, long done, long total) {
                             ui.post(new Runnable() {
@@ -178,13 +178,15 @@ public class ApkListActivity extends AppCompatActivity {
                             return isFinishing();
                         }
                     });
-                    int limit = Math.min(files.size(), 400);
-                    for (int i = 0; i < limit; i++) {
-                        found.add(Apk.read(ApkListActivity.this, files.get(i)));
-                    }
+                    files.addAll(loaded.subList(0, Math.min(loaded.size(), 400)));
                 } catch (Throwable ignored) {
                 }
-                final List<Apk> result = found;
+
+                // The list goes up first, with the file names, and the packages are read behind it.
+                final List<Apk> quick = new ArrayList<>();
+                for (File file : files) {
+                    quick.add(Apk.pending(file));
+                }
                 ui.post(new Runnable() {
                     @Override
                     public void run() {
@@ -192,12 +194,40 @@ public class ApkListActivity extends AppCompatActivity {
                             return;
                         }
                         progress.setVisibility(View.GONE);
+                        status.setText(R.string.apk_reading_packages);
                         all.clear();
-                        all.addAll(result);
-                        sortAll();
+                        all.addAll(quick);
                         applyFilters();
                     }
                 });
+
+                for (int i = 0; i < files.size(); i++) {
+                    final Apk filled = Apk.read(ApkListActivity.this, files.get(i));
+                    final int done = i + 1;
+                    final boolean last = i == files.size() - 1;
+                    ui.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            if (isFinishing()) {
+                                return;
+                            }
+                            for (int r = 0; r < all.size(); r++) {
+                                if (all.get(r).file.getAbsolutePath()
+                                        .equals(filled.file.getAbsolutePath())) {
+                                    all.set(r, filled);
+                                    break;
+                                }
+                            }
+                            if (done % 12 == 0 || last) {
+                                sortAll();
+                                applyFilters();
+                            }
+                            if (last) {
+                                status.setText(getString(R.string.files_count, shown.size()));
+                            }
+                        }
+                    });
+                }
             }
         }).start();
     }

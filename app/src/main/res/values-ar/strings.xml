@@ -240,4 +240,8 @@
     <string name="group_other">أخرى</string>
     <string name="search_bar_hint">ابحث في هذا الهاتف</string>
     <string name="search_count_inline">%1$d نتيجة</string>
+    <string name="apk_reading_packages">جارٍ قراءة الحزم…</string>
+    <string name="group_by_folder">تجميع حسب المجلد</string>
+    <string name="show_all_files">عرض كل الملفات</string>
+    <string name="folder_count">%1$d مجلد  ·  %2$d ملف</string>
 </resources>

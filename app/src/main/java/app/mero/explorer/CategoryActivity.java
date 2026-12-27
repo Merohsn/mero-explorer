@@ -4,8 +4,11 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.AdapterView;
+import android.widget.FrameLayout;
 import android.widget.GridView;
 import android.widget.ImageButton;
 import android.widget.ImageView;
@@ -34,6 +37,10 @@ public class CategoryActivity extends AppCompatActivity {
     private FileListAdapter adapter;
     private FileGridAdapter gridAdapter;
     private GridView grid;
+    /** Images and Videos open as the folders they live in, the way the APKs screen gathers APKs. */
+    private final List<FolderRow> folders = new ArrayList<>();
+    private FolderAdapter folderAdapter;
+    private boolean grouped;
     private LinearLayout root;
     private LinearLayout header;
     private TextView headerTitle;
@@ -135,6 +142,8 @@ public class CategoryActivity extends AppCompatActivity {
                 showMenu(v);
             }
         });
+        grouped = kind == Index.IMAGES || kind == Index.VIDEOS;
+        folderAdapter = new FolderAdapter();
         applyViewMode();
         load();
     }
@@ -179,6 +188,11 @@ public class CategoryActivity extends AppCompatActivity {
     }
 
     private void applyViewMode() {
+        if (grouped) {
+            grid.setVisibility(View.GONE);
+            findViewById(R.id.categoryList).setVisibility(View.VISIBLE);
+            return;
+        }
         boolean gridMode = Prefs.viewMode(this) == 1;
         grid.setVisibility(gridMode ? View.VISIBLE : View.GONE);
         findViewById(R.id.categoryList).setVisibility(gridMode ? View.GONE : View.VISIBLE);
@@ -196,7 +210,11 @@ public class CategoryActivity extends AppCompatActivity {
         menu.getMenu().add(0, 1, 0, Prefs.viewMode(this) == 1 ? R.string.menu_list : R.string.menu_grid);
         menu.getMenu().add(0, 2, 1, R.string.menu_sort);
         menu.getMenu().add(0, 3, 2, R.string.menu_settings);
-        menu.getMenu().add(0, 4, 3, R.string.menu_about);
+        if (kind == Index.IMAGES || kind == Index.VIDEOS) {
+            menu.getMenu().add(0, 5, 3, grouped ? R.string.show_all_files
+                    : R.string.group_by_folder);
+        }
+        menu.getMenu().add(0, 4, 4, R.string.menu_about);
         menu.setOnMenuItemClickListener(new PopupMenu.OnMenuItemClickListener() {
             @Override
             public boolean onMenuItemClick(android.view.MenuItem item) {
@@ -216,6 +234,11 @@ public class CategoryActivity extends AppCompatActivity {
                         return true;
                     case 3:
                         startActivity(new Intent(CategoryActivity.this, SettingsActivity.class));
+                        return true;
+                    case 5:
+                        grouped = !grouped;
+                        applyViewMode();
+                        showResults();
                         return true;
                     case 4:
                         startActivity(new Intent(CategoryActivity.this, AboutActivity.class));
@@ -319,6 +342,7 @@ public class CategoryActivity extends AppCompatActivity {
                         }
                         Collections.sort(items, Sorter.comparator(Prefs.sortKey(CategoryActivity.this),
                                 Prefs.sortAscending(CategoryActivity.this)));
+                        groupIntoFolders();
                         notifyBoth();
                         if (wasCancelled) {
                             status.setText(R.string.cancelled);
@@ -332,6 +356,141 @@ public class CategoryActivity extends AppCompatActivity {
                 });
             }
         }).start();
+    }
+
+    /** One row per folder the pictures or videos live in, newest folder first, with a count. */
+    private void groupIntoFolders() {
+        folders.clear();
+        java.util.LinkedHashMap<String, FolderRow> byPath = new java.util.LinkedHashMap<>();
+        for (Item item : items) {
+            File parent = item.file.getParentFile();
+            if (parent == null) {
+                continue;
+            }
+            String path = parent.getAbsolutePath();
+            FolderRow row = byPath.get(path);
+            if (row == null) {
+                row = new FolderRow(parent, item.file);
+                byPath.put(path, row);
+                folders.add(row);
+            }
+            row.count++;
+        }
+        java.util.Collections.sort(folders, new java.util.Comparator<FolderRow>() {
+            @Override
+            public int compare(FolderRow a, FolderRow b) {
+                return b.dir.lastModified() == a.dir.lastModified()
+                        ? a.dir.getName().compareToIgnoreCase(b.dir.getName())
+                        : Long.compare(b.dir.lastModified(), a.dir.lastModified());
+            }
+        });
+    }
+
+    private void showResults() {
+        if (grouped) {
+            ((ListView) findViewById(R.id.categoryList)).setAdapter(folderAdapter);
+            folderAdapter.notifyDataSetChanged();
+            status.setText(getString(R.string.folder_count, folders.size(), items.size()));
+        } else {
+            ((ListView) findViewById(R.id.categoryList)).setAdapter(adapter);
+            adapter.notifyDataSetChanged();
+            status.setText(getString(R.string.items_count, items.size()));
+        }
+        applyViewMode();
+    }
+
+    private static final class FolderRow {
+        final File dir;
+        final File sample;
+        int count;
+
+        FolderRow(File dir, File sample) {
+            this.dir = dir;
+            this.sample = sample;
+        }
+    }
+
+    private final class FolderAdapter extends android.widget.BaseAdapter {
+
+        @Override
+        public int getCount() {
+            return folders.size();
+        }
+
+        @Override
+        public Object getItem(int position) {
+            return folders.get(position);
+        }
+
+        @Override
+        public long getItemId(int position) {
+            return position;
+        }
+
+        @Override
+        public View getView(int position, View convertView, ViewGroup parent) {
+            LinearLayout row = convertView instanceof LinearLayout ? (LinearLayout) convertView
+                    : new LinearLayout(CategoryActivity.this);
+            row.removeAllViews();
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            int pad = Palette.dp(CategoryActivity.this, 14);
+            row.setPadding(pad, Palette.dp(CategoryActivity.this, 10), pad,
+                    Palette.dp(CategoryActivity.this, 10));
+            row.setClickable(true);
+
+            final FolderRow folder = folders.get(position);
+
+            FrameLayout frame = new FrameLayout(CategoryActivity.this);
+            int size = Palette.dp(CategoryActivity.this, 56);
+            frame.setLayoutParams(new LinearLayout.LayoutParams(size, size));
+            frame.setBackground(Palette.rounded(CategoryActivity.this,
+                    Palette.surfaceHigh(CategoryActivity.this), 12f));
+            frame.setClipToOutline(true);
+            ImageView image = new ImageView(CategoryActivity.this);
+            image.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT));
+            image.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            if (Prefs.thumbnails(CategoryActivity.this)) {
+                Thumbnails.load(CategoryActivity.this, folder.sample, size, image);
+            } else {
+                image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                image.setColorFilter(Palette.accent(CategoryActivity.this));
+                image.setImageResource(R.drawable.ic_folder);
+            }
+            frame.addView(image);
+            row.addView(frame);
+
+            LinearLayout texts = new LinearLayout(CategoryActivity.this);
+            texts.setOrientation(LinearLayout.VERTICAL);
+            LinearLayout.LayoutParams textParams = new LinearLayout.LayoutParams(0,
+                    ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            textParams.leftMargin = Palette.dp(CategoryActivity.this, 14);
+            texts.setLayoutParams(textParams);
+
+            TextView name = new TextView(CategoryActivity.this);
+            name.setText(folder.dir.getName());
+            name.setTextSize(16);
+            name.setTypeface(name.getTypeface(), android.graphics.Typeface.BOLD);
+            name.setTextColor(Palette.text(CategoryActivity.this));
+            name.setMaxLines(2);
+            texts.addView(name);
+
+            TextView detail = new TextView(CategoryActivity.this);
+            detail.setText(getString(R.string.items_count, folder.count));
+            detail.setTextSize(12);
+            detail.setTextColor(Palette.textDim(CategoryActivity.this));
+            texts.addView(detail);
+            row.addView(texts);
+
+            row.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    Ui.openFolder(CategoryActivity.this, folder.dir);
+                }
+            });
+            return row;
+        }
     }
 
     @Override
