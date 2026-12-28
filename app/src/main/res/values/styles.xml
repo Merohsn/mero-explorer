@@ -8,5 +8,22 @@
         <item name="colorPrimary">@color/accent_fallback</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
+        <!-- Every dialog in the app, including the confirmations, the pickers and the progress
+             windows, takes its shape from here, so they all share one curve. -->
+        <item name="alertDialogTheme">@style/MeroDialog</item>
+        <item name="materialAlertDialogTheme">@style/MeroDialog</item>
+    </style>
+
+    <style name="MeroDialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
+        <item name="android:windowBackground">@drawable/bg_dialog</item>
+        <item name="android:background">@drawable/bg_dialog</item>
+        <item name="shapeAppearanceOverlay">@style/MeroShape</item>
+        <item name="colorSurface">@color/dialog_bg</item>
+    </style>
+
+    <!-- The large-surface radius the app already uses for its header card: no new curve invented. -->
+    <style name="MeroShape" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">20dp</item>
     </style>
 </resources>

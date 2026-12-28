@@ -5,4 +5,5 @@
     <color name="text_secondary">#5C5C68</color>
     <color name="accent_fallback">#7C4DFF</color>
     <color name="ic_launcher_background">#FFFFFF</color>
+    <color name="dialog_bg">#FFFFFF</color>
 </resources>

@@ -127,6 +127,43 @@ public class SettingsActivity extends AppCompatActivity {
                 getString(R.string.settings_colours_count, Palette.ACCENTS.length), null, null));
         content.addView(swatches());
 
+        // ---- Motion
+        section(R.string.settings_motion_group);
+
+        content.addView(row(R.drawable.ic_recent, getString(R.string.settings_motion),
+                getString(R.string.settings_motion_summary), null, null));
+
+        RadioGroup motion = new RadioGroup(this);
+        motion.setOrientation(RadioGroup.VERTICAL);
+        motion.setPadding(0, Palette.dp(this, 2), 0, Palette.dp(this, 8));
+        int motionNow = Prefs.motionStyle(this);
+        RadioButton off = modeButton(R.string.motion_off, motionNow == Motion.OFF);
+        RadioButton spring = modeButton(R.string.motion_spring, motionNow == Motion.SPRING);
+        RadioButton stack = modeButton(R.string.motion_stack, motionNow == Motion.STACK);
+        off.setId(View.generateViewId());
+        spring.setId(View.generateViewId());
+        stack.setId(View.generateViewId());
+        motion.addView(off);
+        motion.addView(spring);
+        motion.addView(stack);
+        content.addView(motion);
+        final int offId = off.getId();
+        final int springId = spring.getId();
+        final int stackId = stack.getId();
+        motion.setOnCheckedChangeListener(new RadioGroup.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(RadioGroup group, int checkedId) {
+                int style = checkedId == offId ? Motion.OFF
+                        : checkedId == stackId ? Motion.STACK : Motion.SPRING;
+                Prefs.setMotionStyle(SettingsActivity.this, style);
+                // Show what he picked, on the picker itself, rather than asking him to go and look.
+                group.setAlpha(0.4f);
+                group.animate().alpha(1f).setDuration(220)
+                        .setInterpolator(new android.view.animation.OvershootInterpolator(1.2f))
+                        .start();
+            }
+        });
+
         // ---- General
         section(R.string.settings_general_group);
 

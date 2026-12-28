@@ -261,4 +261,10 @@
     <string name="btn_copy_here">Copy here</string>
     <string name="selection_bar_open">Open</string>
     <string name="selection_open_one">Tick one item for this</string>
+    <string name="settings_motion">Animation</string>
+    <string name="settings_motion_group">Motion</string>
+    <string name="settings_motion_summary">How folders and the selection bar arrive</string>
+    <string name="motion_off">Off</string>
+    <string name="motion_spring">Spring, arrives with a little bounce</string>
+    <string name="motion_stack">Stack, contents slide in as a stack</string>
 </resources>

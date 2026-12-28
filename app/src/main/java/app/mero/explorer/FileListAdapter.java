@@ -90,6 +90,9 @@ class FileListAdapter extends BaseAdapter {
         if (view == null) {
             view = LayoutInflater.from(context).inflate(R.layout.row_file, parent, false);
         }
+        view.animate().cancel();
+        view.setAlpha(1f);
+        view.setTranslationY(0f);
         Item item = items.get(position);
         View rowRoot = view.findViewById(R.id.rowRoot);
         ImageView icon = view.findViewById(R.id.rowIcon);

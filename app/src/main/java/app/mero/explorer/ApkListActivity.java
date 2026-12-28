@@ -62,6 +62,7 @@ public class ApkListActivity extends AppCompatActivity {
     private long listShownAt = -1;
     private long indexAt = -1;
     private long walkAt = -1;
+    private boolean arrived;
 
     private LinearLayout root;
     private LinearLayout header;
@@ -319,6 +320,16 @@ public class ApkListActivity extends AppCompatActivity {
                     applyFilters();
                     progress.setVisibility(View.GONE);
                     noteListShown();
+                    if (!arrived) {
+                        arrived = true;
+                        Motion.enter(contentFrame, true);
+                        list.post(new Runnable() {
+                            @Override
+                            public void run() {
+                                Motion.stagger(list);
+                            }
+                        });
+                    }
                 }
             }
         });

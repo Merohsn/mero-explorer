@@ -250,4 +250,10 @@
     <string name="btn_copy_here">انسخ هنا</string>
     <string name="selection_bar_open">فتح</string>
     <string name="selection_open_one">اختر عنصراً واحداً</string>
+    <string name="settings_motion">الحركة</string>
+    <string name="settings_motion_group">الحركة</string>
+    <string name="settings_motion_summary">كيف تظهر المجلدات وشريط التحديد</string>
+    <string name="motion_off">بلا حركة</string>
+    <string name="motion_spring">نابضة، تصل بارتداد خفيف</string>
+    <string name="motion_stack">متراكمة، المحتويات تنزلق ككومة</string>
 </resources>

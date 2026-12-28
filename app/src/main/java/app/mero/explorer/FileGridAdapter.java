@@ -79,6 +79,9 @@ class FileGridAdapter extends BaseAdapter {
         if (view == null) {
             view = LayoutInflater.from(context).inflate(R.layout.item_grid, parent, false);
         }
+        view.animate().cancel();
+        view.setAlpha(1f);
+        view.setTranslationY(0f);
         final Item item = items.get(position);
         ImageView image = view.findViewById(R.id.gridImage);
         CheckBox check = view.findViewById(R.id.gridCheck);

@@ -94,6 +94,8 @@ public class MainActivity extends AppCompatActivity {
     private ProgressBar loading;
     private FrameLayout contentView;
     private View selectionBar;
+    /** True when the folder on screen was opened, false when he came back out of one. */
+    private boolean movingForward = true;
 
     private static final Comparator<Item> SORT = new Comparator<Item>() {
         @Override
@@ -447,6 +449,18 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
+    /** The contents arriving: after the rows are in the adapter, never before. */
+    private void animateIn() {
+        Motion.enter(contentView, movingForward);
+        final android.widget.AbsListView showing = Prefs.viewMode(this) == 1 ? grid : list;
+        showing.post(new Runnable() {
+            @Override
+            public void run() {
+                Motion.stagger(showing);
+            }
+        });
+    }
+
     private void notifyBoth() {
         adapter.notifyDataSetChanged();
         if (gridAdapter != null) {
@@ -667,6 +681,7 @@ public class MainActivity extends AppCompatActivity {
         loading.setVisibility(View.GONE);
         empty.setVisibility(items.isEmpty() ? View.VISIBLE : View.GONE);
         updateHeader();
+        animateIn();
     }
 
     private void tintRefresh(androidx.swiperefreshlayout.widget.SwipeRefreshLayout view) {
@@ -705,6 +720,7 @@ public class MainActivity extends AppCompatActivity {
             loading.setVisibility(View.GONE);
             applyViewMode();
             empty.setVisibility(items.isEmpty() ? View.VISIBLE : View.GONE);
+            animateIn();
             return;
         }
         loading.setVisibility(View.VISIBLE);
@@ -748,6 +764,7 @@ public class MainActivity extends AppCompatActivity {
                         applyViewMode();
                         empty.setVisibility(items.isEmpty() ? View.VISIBLE : View.GONE);
                         updateHeader();
+                        animateIn();
                         if (error != null) {
                             Ui.toast(MainActivity.this, getString(R.string.failed) + ": " + error);
                         }
@@ -812,6 +829,7 @@ public class MainActivity extends AppCompatActivity {
         if (dir == null) {
             return;
         }
+        movingForward = true;
         if (history.isEmpty() || !history.get(history.size() - 1).getAbsolutePath()
                 .equals(dir.getAbsolutePath())) {
             history.add(dir);
@@ -825,6 +843,7 @@ public class MainActivity extends AppCompatActivity {
             exitSelection();
             return;
         }
+        movingForward = false;
         if (history.size() > 1) {
             history.remove(history.size() - 1);
             currentDir = history.get(history.size() - 1);

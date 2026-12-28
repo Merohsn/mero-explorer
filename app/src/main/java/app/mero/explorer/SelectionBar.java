@@ -106,8 +106,13 @@ final class SelectionBar {
     }
 
     static void setVisible(View bar, boolean visible) {
-        if (bar != null) {
-            bar.setVisibility(visible ? View.VISIBLE : View.GONE);
+        if (bar == null) {
+            return;
+        }
+        boolean wasVisible = bar.getVisibility() == View.VISIBLE;
+        bar.setVisibility(visible ? View.VISIBLE : View.GONE);
+        if (visible && !wasVisible) {
+            Motion.rise(bar);
         }
     }
 

@@ -624,6 +624,15 @@ public class CategoryActivity extends AppCompatActivity {
         }
         applyViewMode();
         applySelection();
+        Motion.enter(contentFrame, true);
+        final android.widget.AbsListView showing = Prefs.viewModeFor(this, viewKey) == 1
+                ? grid : (ListView) findViewById(R.id.categoryList);
+        showing.post(new Runnable() {
+            @Override
+            public void run() {
+                Motion.stagger(showing);
+            }
+        });
     }
 
     private static final class FolderRow {

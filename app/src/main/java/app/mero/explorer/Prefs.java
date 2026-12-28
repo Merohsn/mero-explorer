@@ -168,6 +168,15 @@ public final class Prefs {
         return p(context).getString("apkTiming", "");
     }
 
+    /** How things move: 0 = off, 1 = spring, 2 = stack. */
+    public static int motionStyle(Context context) {
+        return p(context).getInt("motion", 1);
+    }
+
+    public static void setMotionStyle(Context context, int style) {
+        p(context).edit().putInt("motion", style).apply();
+    }
+
     /** 0 = list, 1 = grid. */
     public static int viewMode(Context context) {
         return p(context).getInt("view", 0);
