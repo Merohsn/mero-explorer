@@ -464,18 +464,13 @@ public class MainActivity extends AppCompatActivity {
 
     /**
      * The bar carries what selection is for, so none of it hides behind the overflow menu. It is
-     * the same bar the category screens use: Open, Copy, Move, Delete, Share, All, Cancel.
+     * the same bar the category screens use: Copy, Move, Delete, Share, All, Cancel.
      */
     private void buildSelectionBar() {
         if (contentView == null) {
             return;
         }
         selectionBar = SelectionBar.attach(this, contentView, new SelectionBar.Listener() {
-            @Override
-            public void onOpen() {
-                openSelection();
-            }
-
             @Override
             public void onCopy() {
                 startPaste(PASTE_COPY);
@@ -505,7 +500,7 @@ public class MainActivity extends AppCompatActivity {
             public void onExit() {
                 exitSelection();
             }
-        }, R.string.selection_bar_open);
+        });
     }
 
     private void applySelectionBar() {

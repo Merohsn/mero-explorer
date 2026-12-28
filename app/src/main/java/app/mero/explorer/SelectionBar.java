@@ -14,15 +14,12 @@ import android.widget.TextView;
  * The bar that appears while items are ticked. Every screen uses this one, so the browser and the
  * category screens carry the same actions in the same order and cannot drift apart.
  *
- * Open, Copy, Move, Delete, Share, All, Cancel. Open carries the item's own verb, so on the APK
- * screens it reads Install.
+ * Copy, Move, Delete, Share, All, Cancel. Opening is the single tap, on every screen, so the bar
+ * carries only what selection exists for.
  */
 final class SelectionBar {
 
     interface Listener {
-        /** One ticked item: open it, or install it on the APK screens. */
-        void onOpen();
-
         void onCopy();
 
         void onMove();
@@ -42,18 +39,11 @@ final class SelectionBar {
     }
 
     /** Adds the bar to a screen's content frame and returns it, hidden until something is ticked. */
-    static View attach(final Activity activity, FrameLayout content, final Listener listener,
-                       int openLabelRes) {
+    static View attach(final Activity activity, FrameLayout content, final Listener listener) {
         LinearLayout cells = new LinearLayout(activity);
         cells.setOrientation(LinearLayout.HORIZONTAL);
         cells.setGravity(Gravity.CENTER_VERTICAL);
 
-        cells.addView(cell(activity, R.drawable.ic_eye, openLabelRes, new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                listener.onOpen();
-            }
-        }));
         cells.addView(cell(activity, R.drawable.ic_copy, R.string.action_copy,
                 new View.OnClickListener() {
                     @Override

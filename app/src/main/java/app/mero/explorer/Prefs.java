@@ -177,6 +177,24 @@ public final class Prefs {
         p(context).edit().putInt("view", mode).apply();
     }
 
+    /**
+     * The view a single screen keeps for itself, so Images and Videos can each be a grid or a
+     * list without moving the browser or each other. -1 means it has never been set.
+     */
+    public static int ownViewMode(Context context, String screen) {
+        return p(context).getInt("view_" + screen, -1);
+    }
+
+    public static void setOwnViewMode(Context context, String screen, int mode) {
+        p(context).edit().putInt("view_" + screen, mode).apply();
+    }
+
+    /** The view a screen should use: its own if he has ever switched it, else the app's. */
+    public static int viewModeFor(Context context, String screen) {
+        int own = ownViewMode(context, screen);
+        return own >= 0 ? own : viewMode(context);
+    }
+
     public static int sortKey(Context context) {
         return p(context).getInt("sort", Sorter.NAME);
     }

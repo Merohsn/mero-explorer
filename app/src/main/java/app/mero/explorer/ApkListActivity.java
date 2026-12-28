@@ -138,7 +138,11 @@ public class ApkListActivity extends AppCompatActivity {
             @Override
             public void onItemClick(android.widget.AdapterView<?> parent, View view, int position, long id) {
                 if (position >= 0 && position < shown.size()) {
-                    tapApk(shown.get(position));
+                    if (selecting) {
+                        toggleApk(shown.get(position));
+                        return;
+                    }
+                    askInstall(shown.get(position).file);
                 }
             }
         });
@@ -443,11 +447,6 @@ public class ApkListActivity extends AppCompatActivity {
         }
         selectionBar = SelectionBar.attach(this, contentFrame, new SelectionBar.Listener() {
             @Override
-            public void onOpen() {
-                openTicked();
-            }
-
-            @Override
             public void onCopy() {
                 SelectionActions.copyTo(ApkListActivity.this, selectedFiles(), here(), null);
             }
@@ -494,25 +493,31 @@ public class ApkListActivity extends AppCompatActivity {
             public void onExit() {
                 exitSelection();
             }
-        }, R.string.action_install);
+        });
     }
 
-    /** A tap ticks an APK and starts the mode; a second tap unticks it. */
-    private void tapApk(Apk apk) {
+    /** A long press starts selecting with that APK ticked; a tap installs, as it always did. */
+    private void holdApk(Apk apk) {
         String path = apk.file.getAbsolutePath();
         if (selecting) {
-            if (!picked.remove(path)) {
-                picked.add(path);
-            }
-            if (picked.isEmpty()) {
-                selecting = false;
-            }
-            applySelection();
+            toggleApk(apk);
             return;
         }
         picked.clear();
         picked.add(path);
         selecting = true;
+        applySelection();
+    }
+
+    /** Inside the mode a single tap ticks and unticks. */
+    private void toggleApk(Apk apk) {
+        String path = apk.file.getAbsolutePath();
+        if (!picked.remove(path)) {
+            picked.add(path);
+        }
+        if (picked.isEmpty()) {
+            selecting = false;
+        }
         applySelection();
     }
 
@@ -548,19 +553,6 @@ public class ApkListActivity extends AppCompatActivity {
             }
         }
         return android.os.Environment.getExternalStorageDirectory();
-    }
-
-    /** Installs the one ticked APK: the clear route to installing now that a tap ticks. */
-    private void openTicked() {
-        List<File> files = selectedFiles();
-        if (files.size() != 1) {
-            Ui.toast(this, getString(files.isEmpty() ? R.string.nothing_selected
-                    : R.string.selection_open_one));
-            return;
-        }
-        File file = files.get(0);
-        exitSelection();
-        askInstall(file);
     }
 
     private void showMenu(View anchor) {
@@ -759,13 +751,17 @@ public class ApkListActivity extends AppCompatActivity {
             view.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
-                    tapApk(apk);
+                    if (selecting) {
+                        toggleApk(apk);
+                        return;
+                    }
+                    askInstall(apk.file);
                 }
             });
             view.setOnLongClickListener(new View.OnLongClickListener() {
                 @Override
                 public boolean onLongClick(View v) {
-                    tapApk(apk);
+                    holdApk(apk);
                     return true;
                 }
             });
