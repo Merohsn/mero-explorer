@@ -2,7 +2,12 @@ package app.mero.explorer;
 
 import java.util.Comparator;
 
-/** The Sort by menu: name, size, date or type, either way. Folders stay above files. */
+/**
+ * The Sort by menu: name, size, date or type, either way. Folders stay above files.
+ *
+ * Every comparison uses the numbers each row read once when the folder was read, so sorting a
+ * folder of thousands does not touch the disk at all.
+ */
 final class Sorter {
 
     static final int NAME = 0;
@@ -17,21 +22,19 @@ final class Sorter {
         return new Comparator<Item>() {
             @Override
             public int compare(Item a, Item b) {
-                boolean dirA = a.file.isDirectory();
-                boolean dirB = b.file.isDirectory();
-                if (dirA != dirB) {
-                    return dirA ? -1 : 1;
+                if (a.isDirectory() != b.isDirectory()) {
+                    return a.isDirectory() ? -1 : 1;
                 }
                 int result;
                 switch (key) {
                     case SIZE:
-                        result = Long.compare(a.file.length(), b.file.length());
+                        result = Long.compare(a.size(), b.size());
                         break;
                     case DATE:
-                        result = Long.compare(a.file.lastModified(), b.file.lastModified());
+                        result = Long.compare(a.modified(), b.modified());
                         break;
                     case TYPE:
-                        result = extension(a.file).compareTo(extension(b.file));
+                        result = a.extension().compareTo(b.extension());
                         if (result == 0) {
                             result = a.name().compareToIgnoreCase(b.name());
                         }

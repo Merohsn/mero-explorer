@@ -65,10 +65,10 @@ final class Listing {
                 List<Item> items = new ArrayList<>(count);
                 for (int i = 0; i < count; i++) {
                     String name = in.readUTF();
-                    in.readLong();
-                    in.readLong();
-                    in.readBoolean();
-                    items.add(new Item(new File(path, name)));
+                    long size = in.readLong();
+                    long modified = in.readLong();
+                    boolean directory = in.readBoolean();
+                    items.add(new Item(new File(path, name), size, modified, directory));
                 }
                 CACHE.put(path, items);
             }

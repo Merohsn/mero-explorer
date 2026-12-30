@@ -96,6 +96,8 @@ public class MainActivity extends AppCompatActivity {
     private View selectionBar;
     /** True when the folder on screen was opened, false when he came back out of one. */
     private boolean movingForward = true;
+    /** A rescan of the folder on screen is already running behind the list. */
+    private volatile boolean refreshing;
 
     private static final Comparator<Item> SORT = new Comparator<Item>() {
         @Override
@@ -692,8 +694,10 @@ public class MainActivity extends AppCompatActivity {
     }
 
     /**
-     * Pull down, or Refresh: read the folder again from disk. The rows that were there stay there,
-     * the scroll position is kept, and so is the selection for everything that still exists.
+     * Pull down, or Refresh. The list on screen is already right, so the pull is answered at once:
+     * the spinner goes, the rows stay where they are and stay usable, and the folder is read again
+     * behind them. When the read comes back the rows are updated in place, keeping the scroll
+     * position and the ticks on everything that still exists.
      */
     private void refreshFolder() {
         if (!hasAccess()) {
@@ -706,9 +710,14 @@ public class MainActivity extends AppCompatActivity {
             stopRefreshing();
             return;
         }
+        stopRefreshing();
+        if (refreshing) {
+            return;
+        }
         final File dir = currentDir;
         final String first = firstVisiblePath();
         final int offset = firstVisibleOffset();
+        refreshing = true;
         new Thread(new Runnable() {
             @Override
             public void run() {
@@ -736,23 +745,11 @@ public class MainActivity extends AppCompatActivity {
                 ui.post(new Runnable() {
                     @Override
                     public void run() {
-                        stopRefreshing();
+                        refreshing = false;
                         if (isFinishing() || currentDir == null || !currentDir.equals(dir)) {
                             return;
                         }
-                        items.clear();
-                        items.addAll(loaded);
-                        pruneSelection();
-                        if (selectionMode && selectedPaths.isEmpty()) {
-                            exitSelection();
-                        }
-                        setSelectionMode(selectionMode);
-                        notifyBoth();
-                        applyViewMode();
-                        loading.setVisibility(View.GONE);
-                        empty.setVisibility(items.isEmpty() ? View.VISIBLE : View.GONE);
-                        updateHeader();
-                        restoreScroll(first, offset);
+                        applyRescan(loaded, first, offset);
                         if (error != null) {
                             Ui.toast(MainActivity.this, getString(R.string.failed) + ": " + error);
                         }
@@ -760,6 +757,45 @@ public class MainActivity extends AppCompatActivity {
                 });
             }
         }).start();
+    }
+
+    /** The rows he is looking at, updated where they stand: same place, same ticks, no entrance. */
+    private void applyRescan(List<Item> loaded, String first, int offset) {
+        if (sameAsShown(loaded)) {
+            return;
+        }
+        items.clear();
+        items.addAll(loaded);
+        pruneSelection();
+        if (selectionMode && selectedPaths.isEmpty()) {
+            exitSelection();
+        }
+        setSelectionMode(selectionMode);
+        notifyBoth();
+        applyViewMode();
+        empty.setVisibility(items.isEmpty() ? View.VISIBLE : View.GONE);
+        updateHeader();
+        restoreScroll(first, offset);
+    }
+
+    /** Nothing has come or gone, and nothing has changed size or date. */
+    private boolean sameAsShown(List<Item> loaded) {
+        if (items.size() != loaded.size()) {
+            return false;
+        }
+        for (int i = 0; i < items.size(); i++) {
+            Item shown = items.get(i);
+            Item fresh = loaded.get(i);
+            if (!shown.file.equals(fresh.file)) {
+                return false;
+            }
+            if (shown.isDirectory() != fresh.isDirectory()
+                    || shown.size() != fresh.size()
+                    || shown.modified() != fresh.modified()) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** The path of the row at the top of the screen, so a refresh can come back to it. */
