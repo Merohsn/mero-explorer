@@ -7,6 +7,8 @@
 
     <include layout="@layout/header_simple" />
 
+    <include layout="@layout/bar_search" />
+
     <TextView
         android:id="@+id/binCount"
         android:layout_width="match_parent"

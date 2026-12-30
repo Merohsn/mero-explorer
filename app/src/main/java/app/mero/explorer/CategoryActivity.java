@@ -37,6 +37,9 @@ public class CategoryActivity extends AppCompatActivity {
 
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final List<Item> items = new ArrayList<>();
+    /** Everything this view holds; what is shown is this, narrowed by the search bar. */
+    private final List<Item> allItems = new ArrayList<>();
+    private String query = "";
     private int kind = Index.IMAGES;
     private FileListAdapter adapter;
     private FileGridAdapter gridAdapter;
@@ -97,6 +100,12 @@ public class CategoryActivity extends AppCompatActivity {
         if (swipeGrid != null) {
             swipeGrid.setOnRefreshListener(pull);
         }
+        SearchBar.wire(findViewById(R.id.searchBar), new SearchBar.OnQuery() {
+            @Override
+            public void onQuery(String text) {
+                setQuery(text);
+            }
+        });
 
         kind = getIntent().getIntExtra(EXTRA_KIND, Index.IMAGES);
         viewKey = viewKeyFor(kind);
@@ -418,7 +427,7 @@ public class CategoryActivity extends AppCompatActivity {
         if (viewToggle != null) {
             viewToggle.setImageResource(gridMode ? R.drawable.ic_list : R.drawable.ic_grid);
         }
-        if (grouped) {
+        if (grouped && !searching()) {
             ListView list = findViewById(R.id.categoryList);
             applyListingVisibility(gridMode);
             if (gridMode) {
@@ -431,6 +440,19 @@ public class CategoryActivity extends AppCompatActivity {
             return;
         }
         applyListingVisibility(gridMode);
+        // The flat list is what shows while searching, even in a view that normally groups.
+        if (gridMode) {
+            if (grid.getAdapter() != gridAdapter) {
+                grid.setAdapter(gridAdapter);
+            }
+            gridAdapter.notifyDataSetChanged();
+        } else {
+            ListView flat = findViewById(R.id.categoryList);
+            if (flat.getAdapter() != adapter) {
+                flat.setAdapter(adapter);
+            }
+            adapter.notifyDataSetChanged();
+        }
     }
 
     /** The list and the grid, and the pull-to-refresh around each of them, follow the view mode. */
@@ -649,29 +671,21 @@ public class CategoryActivity extends AppCompatActivity {
                         }
                         progress.setVisibility(View.GONE);
                         stopRefreshing();
-                        items.clear();
+                        allItems.clear();
                         for (File file : result) {
-                            items.add(new Item(file));
+                            allItems.add(new Item(file));
                         }
-                        Collections.sort(items, Sorter.comparator(Prefs.sortKey(CategoryActivity.this),
+                        Collections.sort(allItems, Sorter.comparator(Prefs.sortKey(CategoryActivity.this),
                                 Prefs.sortAscending(CategoryActivity.this)));
-                        groupIntoFolders();
-                        notifyBoth();
                         // Images and Videos show their folders from the first moment, with no
                         // menu trip needed.
-                        if (grouped) {
-                            showResults();
-                            restoreScroll();
-                            return;
-                        }
+                        applyQuery(true);
                         restoreScroll();
                         if (wasCancelled) {
                             status.setText(R.string.cancelled);
-                        } else if (items.isEmpty()) {
+                        } else if (allItems.isEmpty()) {
                             status.setText(requested == Index.CLEAN ? R.string.clean_empty
                                     : R.string.category_empty);
-                        } else {
-                            status.setText(getString(R.string.items_count, items.size()));
                         }
                     }
                 });
@@ -714,25 +728,70 @@ public class CategoryActivity extends AppCompatActivity {
     }
 
     private void showResults() {
-        if (grouped) {
+        showResults(true);
+    }
+
+    private void showResults(boolean animate) {
+        if (grouped && !searching()) {
             ((ListView) findViewById(R.id.categoryList)).setAdapter(folderAdapter);
             folderAdapter.notifyDataSetChanged();
             status.setText(getString(R.string.folder_count, folders.size(), items.size()));
         } else {
             ((ListView) findViewById(R.id.categoryList)).setAdapter(adapter);
             adapter.notifyDataSetChanged();
-            status.setText(getString(R.string.items_count, items.size()));
+            status.setText(searching()
+                    ? getString(R.string.search_count_inline, items.size())
+                    : getString(R.string.items_count, items.size()));
         }
         applyViewMode();
         applySelection();
         boolean quiet = quietReload;
         quietReload = false;
-        if (quiet) {
+        if (!animate || quiet) {
             Motion.settle(visibleList());
             return;
         }
         Motion.enter(contentFrame, true);
         Motion.cascadeWhenReady(visibleList(), true);
+    }
+
+    private boolean searching() {
+        return query != null && !query.isEmpty();
+    }
+
+    /** Typing narrows what is on screen; it does not go looking anywhere else. */
+    private void setQuery(String text) {
+        String next = text == null ? "" : text;
+        if (next.equals(query)) {
+            return;
+        }
+        query = next;
+        applyQuery(false);
+    }
+
+    /** Rebuild what is shown from everything this view holds, narrowed by the search bar. */
+    private void applyQuery(boolean animate) {
+        if (adapter == null) {
+            return;
+        }
+        items.clear();
+        if (searching()) {
+            String needle = SearchBar.needle(query);
+            for (Item item : allItems) {
+                if (SearchBar.matches(item.name(), needle)) {
+                    items.add(item);
+                }
+            }
+            folders.clear();
+        } else {
+            items.addAll(allItems);
+            groupIntoFolders();
+        }
+        notifyBoth();
+        showResults(animate);
+        if (searching() && items.isEmpty()) {
+            status.setText(R.string.search_empty);
+        }
     }
 
     private static final class FolderRow {

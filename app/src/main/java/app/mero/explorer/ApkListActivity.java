@@ -63,6 +63,8 @@ public class ApkListActivity extends AppCompatActivity {
     private long indexAt = -1;
     private long walkAt = -1;
     private boolean arrived;
+    /** What he has typed into this screen's search bar: it narrows the list, nothing else. */
+    private String query = "";
 
     private LinearLayout root;
     private LinearLayout header;
@@ -86,6 +88,13 @@ public class ApkListActivity extends AppCompatActivity {
         status = findViewById(R.id.categoryStatus);
         progress = findViewById(R.id.categoryProgress);
         list = findViewById(R.id.categoryList);
+        SearchBar.wire(findViewById(R.id.searchBar), new SearchBar.OnQuery() {
+            @Override
+            public void onQuery(String text) {
+                query = text == null ? "" : text;
+                applyFilters();
+            }
+        });
 
         Ui.padRoot(this, root);
         headerTitle.setText(R.string.category_apks);
@@ -117,7 +126,7 @@ public class ApkListActivity extends AppCompatActivity {
         chips.setOrientation(LinearLayout.HORIZONTAL);
         chips.setPadding(0, 0, 0, Palette.dp(this, 10));
         scroller.addView(chips);
-        root.addView(scroller, 1);
+        root.addView(scroller, 2);
         buildChips();
 
         ImageButton more = findViewById(R.id.btnSimpleMore);
@@ -617,11 +626,19 @@ public class ApkListActivity extends AppCompatActivity {
     }
 
     private void applyFilters() {
+        if (adapter == null) {
+            return;
+        }
         shown.clear();
+        String needle = SearchBar.needle(query);
         for (Apk apk : all) {
-            if (filters.isEmpty() || filters.contains(apk.state)) {
-                shown.add(apk);
+            if (!filters.isEmpty() && !filters.contains(apk.state)) {
+                continue;
             }
+            if (!SearchBar.matches(apk.file.getName(), needle)) {
+                continue;
+            }
+            shown.add(apk);
         }
         adapter.notifyDataSetChanged();
         if (all.isEmpty()) {

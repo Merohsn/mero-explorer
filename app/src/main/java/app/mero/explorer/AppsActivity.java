@@ -41,6 +41,9 @@ public class AppsActivity extends AppCompatActivity {
 
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final List<AppRow> apps = new ArrayList<>();
+    /** Every app on the phone; what is shown is this, narrowed by the search bar. */
+    private final List<AppRow> allApps = new ArrayList<>();
+    private String query = "";
     private LinearLayout root;
     private LinearLayout header;
     private TextView headerTitle;
@@ -70,6 +73,18 @@ public class AppsActivity extends AppCompatActivity {
             }
         });
         applyColours();
+
+        SearchBar.wire(findViewById(R.id.searchBar), new SearchBar.OnQuery() {
+            @Override
+            public void onQuery(String text) {
+                String next = text == null ? "" : text;
+                if (next.equals(query)) {
+                    return;
+                }
+                query = next;
+                applyQuery();
+            }
+        });
 
         adapter = new AppsAdapter();
         ListView list = findViewById(R.id.appsList);
@@ -139,15 +154,37 @@ public class AppsActivity extends AppCompatActivity {
                             return;
                         }
                         progress.setVisibility(View.GONE);
-                        apps.clear();
-                        apps.addAll(found);
-                        adapter.notifyDataSetChanged();
-                        status.setText(apps.isEmpty() ? getString(R.string.category_empty)
-                                : getString(R.string.items_count, apps.size()));
+                        allApps.clear();
+                        allApps.addAll(found);
+                        applyQuery();
                     }
                 });
             }
         }).start();
+    }
+
+    /** Typing narrows the list of apps; nothing leaves this screen. */
+    private void applyQuery() {
+        if (adapter == null) {
+            return;
+        }
+        String needle = SearchBar.needle(query);
+        apps.clear();
+        for (AppRow row : allApps) {
+            if (SearchBar.matches(row.label, needle)) {
+                apps.add(row);
+            }
+        }
+        adapter.notifyDataSetChanged();
+        if (allApps.isEmpty()) {
+            status.setText(R.string.category_empty);
+        } else if (apps.isEmpty()) {
+            status.setText(R.string.search_empty);
+        } else if (!needle.isEmpty()) {
+            status.setText(getString(R.string.search_count_inline, apps.size()));
+        } else {
+            status.setText(getString(R.string.items_count, apps.size()));
+        }
     }
 
     private void launch(String packageName) {

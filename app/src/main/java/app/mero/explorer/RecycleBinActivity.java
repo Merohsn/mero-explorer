@@ -32,6 +32,9 @@ public class RecycleBinActivity extends AppCompatActivity {
     private BinAdapter adapter;
 
     private boolean entered;
+    /** Everything in the bin; what is shown is this, narrowed by the search bar. */
+    private final List<Trash.Entry> allEntries = new ArrayList<>();
+    private String query = "";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -97,6 +100,17 @@ public class RecycleBinActivity extends AppCompatActivity {
         headerTitle.setTextColor(text);
         ((ImageView) findViewById(R.id.btnSimpleBack)).setColorFilter(text);
         count.setTextColor(Palette.textDim(this));
+        SearchBar.wire(findViewById(R.id.searchBar), new SearchBar.OnQuery() {
+            @Override
+            public void onQuery(String text) {
+                String next = text == null ? "" : text;
+                if (next.equals(query)) {
+                    return;
+                }
+                query = next;
+                applyQuery();
+            }
+        });
         empty.setTextColor(Palette.textDim(this));
         findViewById(R.id.binList).setBackgroundColor(Palette.background(this));
         emptyButton.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Palette.accent(this)));
@@ -104,16 +118,37 @@ public class RecycleBinActivity extends AppCompatActivity {
     }
 
     private void refresh() {
-        entries.clear();
-        entries.addAll(Trash.list(this));
-        adapter.notifyDataSetChanged();
-        count.setText(getString(R.string.items_count, entries.size()));
-        empty.setVisibility(entries.isEmpty() ? View.VISIBLE : View.GONE);
-        emptyButton.setVisibility(entries.isEmpty() ? View.GONE : View.VISIBLE);
+        allEntries.clear();
+        allEntries.addAll(Trash.list(this));
+        applyQuery();
         if (!entered && !entries.isEmpty()) {
             entered = true;
             Motion.cascadeWhenReady((ListView) findViewById(R.id.binList), true);
         }
+    }
+
+    /** Typing narrows what is in the bin; nothing leaves this screen. */
+    private void applyQuery() {
+        if (adapter == null) {
+            return;
+        }
+        String needle = SearchBar.needle(query);
+        entries.clear();
+        for (Trash.Entry entry : allEntries) {
+            if (SearchBar.matches(entry.name, needle)) {
+                entries.add(entry);
+            }
+        }
+        adapter.notifyDataSetChanged();
+        if (!needle.isEmpty()) {
+            count.setText(getString(R.string.search_count_inline, entries.size()));
+            empty.setVisibility(View.GONE);
+            emptyButton.setVisibility(View.GONE);
+            return;
+        }
+        count.setText(getString(R.string.items_count, entries.size()));
+        empty.setVisibility(entries.isEmpty() ? View.VISIBLE : View.GONE);
+        emptyButton.setVisibility(entries.isEmpty() ? View.GONE : View.VISIBLE);
     }
 
     private void showEntry(final Trash.Entry entry) {

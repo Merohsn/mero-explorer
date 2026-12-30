@@ -250,6 +250,8 @@
     <string name="group_apks">APKs</string>
     <string name="group_other">Other</string>
     <string name="search_bar_hint">Search this phone</string>
+    <string name="search_here">Search here</string>
+    <string name="action_clear">Clear</string>
     <string name="search_count_inline">%1$d found</string>
     <string name="apk_reading_packages">Reading the packages…</string>
     <string name="group_by_folder">Group by folder</string>

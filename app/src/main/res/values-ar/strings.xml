@@ -239,6 +239,8 @@
     <string name="group_apks">ملفات APK</string>
     <string name="group_other">أخرى</string>
     <string name="search_bar_hint">ابحث في هذا الهاتف</string>
+    <string name="search_here">ابحث هنا</string>
+    <string name="action_clear">مسح</string>
     <string name="search_count_inline">%1$d نتيجة</string>
     <string name="apk_reading_packages">جارٍ قراءة الحزم…</string>
     <string name="group_by_folder">تجميع حسب المجلد</string>
