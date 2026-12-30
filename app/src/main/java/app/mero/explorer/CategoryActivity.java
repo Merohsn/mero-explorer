@@ -59,7 +59,14 @@ public class CategoryActivity extends AppCompatActivity {
     private TextView headerTitle;
     private TextView status;
     private ProgressBar progress;
+    private androidx.swiperefreshlayout.widget.SwipeRefreshLayout swipeList;
+    private androidx.swiperefreshlayout.widget.SwipeRefreshLayout swipeGrid;
     private volatile boolean running = true;
+    /** Where the listing was scrolled to, so a refresh comes back to the same place. */
+    private int keepPosition = -1;
+    private int keepOffset;
+    /** A pull-down refresh: no centre spinner and no second entrance, the pull itself is the sign. */
+    private boolean quietReload;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -73,6 +80,23 @@ public class CategoryActivity extends AppCompatActivity {
         headerTitle = findViewById(R.id.txtSimpleTitle);
         status = findViewById(R.id.categoryStatus);
         progress = findViewById(R.id.categoryProgress);
+        swipeList = findViewById(R.id.swipeCategoryList);
+        swipeGrid = findViewById(R.id.swipeCategoryGrid);
+        tintRefresh(swipeList);
+        tintRefresh(swipeGrid);
+        androidx.swiperefreshlayout.widget.SwipeRefreshLayout.OnRefreshListener pull =
+                new androidx.swiperefreshlayout.widget.SwipeRefreshLayout.OnRefreshListener() {
+                    @Override
+                    public void onRefresh() {
+                        reload(true);
+                    }
+                };
+        if (swipeList != null) {
+            swipeList.setOnRefreshListener(pull);
+        }
+        if (swipeGrid != null) {
+            swipeGrid.setOnRefreshListener(pull);
+        }
 
         kind = getIntent().getIntExtra(EXTRA_KIND, Index.IMAGES);
         viewKey = viewKeyFor(kind);
@@ -396,8 +420,7 @@ public class CategoryActivity extends AppCompatActivity {
         }
         if (grouped) {
             ListView list = findViewById(R.id.categoryList);
-            list.setVisibility(gridMode ? View.GONE : View.VISIBLE);
-            grid.setVisibility(gridMode ? View.VISIBLE : View.GONE);
+            applyListingVisibility(gridMode);
             if (gridMode) {
                 grid.setAdapter(folderGridAdapter);
                 folderGridAdapter.notifyDataSetChanged();
@@ -407,8 +430,76 @@ public class CategoryActivity extends AppCompatActivity {
             }
             return;
         }
-        grid.setVisibility(gridMode ? View.VISIBLE : View.GONE);
-        findViewById(R.id.categoryList).setVisibility(gridMode ? View.GONE : View.VISIBLE);
+        applyListingVisibility(gridMode);
+    }
+
+    /** The list and the grid, and the pull-to-refresh around each of them, follow the view mode. */
+    private void applyListingVisibility(boolean gridMode) {
+        View list = findViewById(R.id.categoryList);
+        if (list != null) {
+            list.setVisibility(gridMode ? View.GONE : View.VISIBLE);
+        }
+        if (grid != null) {
+            grid.setVisibility(gridMode ? View.VISIBLE : View.GONE);
+        }
+        if (swipeList != null) {
+            swipeList.setVisibility(gridMode ? View.GONE : View.VISIBLE);
+        }
+        if (swipeGrid != null) {
+            swipeGrid.setVisibility(gridMode ? View.VISIBLE : View.GONE);
+        }
+    }
+
+    private void tintRefresh(androidx.swiperefreshlayout.widget.SwipeRefreshLayout view) {
+        if (view == null) {
+            return;
+        }
+        view.setColorSchemeColors(Palette.accent(this));
+        view.setProgressBackgroundColorSchemeColor(Palette.surfaceHigh(this));
+    }
+
+    /** Whichever of the two listings is on screen right now. */
+    private android.widget.AbsListView visibleList() {
+        return Prefs.viewModeFor(this, viewKey) == 1 ? grid : (ListView) findViewById(R.id.categoryList);
+    }
+
+    private void captureScroll() {
+        android.widget.AbsListView view = visibleList();
+        if (view == null) {
+            return;
+        }
+        keepPosition = view.getFirstVisiblePosition();
+        View top = view.getChildAt(0);
+        keepOffset = top == null ? 0 : top.getTop();
+    }
+
+    private void restoreScroll() {
+        if (keepPosition < 0) {
+            return;
+        }
+        android.widget.AbsListView view = visibleList();
+        if (view == null) {
+            return;
+        }
+        view.setSelectionFromTop(keepPosition, keepOffset);
+        keepPosition = -1;
+    }
+
+    private void stopRefreshing() {
+        if (swipeList != null) {
+            swipeList.setRefreshing(false);
+        }
+        if (swipeGrid != null) {
+            swipeGrid.setRefreshing(false);
+        }
+    }
+
+    /** Pull down: read what is on disk again, keeping the place and the ticks. */
+    private void reload(boolean quiet) {
+        if (quiet) {
+            captureScroll();
+        }
+        load(quiet);
     }
 
     private void notifyBoth() {
@@ -510,8 +601,15 @@ public class CategoryActivity extends AppCompatActivity {
     }
 
     private void load() {
-        progress.setVisibility(View.VISIBLE);
-        status.setText(R.string.category_scanning);
+        load(false);
+    }
+
+    private void load(final boolean quiet) {
+        quietReload = quiet;
+        if (!quiet) {
+            progress.setVisibility(View.VISIBLE);
+            status.setText(R.string.category_scanning);
+        }
         final int requested = kind;
         new Thread(new Runnable() {
             @Override
@@ -550,6 +648,7 @@ public class CategoryActivity extends AppCompatActivity {
                             return;
                         }
                         progress.setVisibility(View.GONE);
+                        stopRefreshing();
                         items.clear();
                         for (File file : result) {
                             items.add(new Item(file));
@@ -562,8 +661,10 @@ public class CategoryActivity extends AppCompatActivity {
                         // menu trip needed.
                         if (grouped) {
                             showResults();
+                            restoreScroll();
                             return;
                         }
+                        restoreScroll();
                         if (wasCancelled) {
                             status.setText(R.string.cancelled);
                         } else if (items.isEmpty()) {
@@ -624,15 +725,12 @@ public class CategoryActivity extends AppCompatActivity {
         }
         applyViewMode();
         applySelection();
+        if (quietReload) {
+            Motion.settle(visibleList());
+            return;
+        }
         Motion.enter(contentFrame, true);
-        final android.widget.AbsListView showing = Prefs.viewModeFor(this, viewKey) == 1
-                ? grid : (ListView) findViewById(R.id.categoryList);
-        showing.post(new Runnable() {
-            @Override
-            public void run() {
-                Motion.stagger(showing);
-            }
-        });
+        Motion.cascadeWhenReady(visibleList(), true);
     }
 
     private static final class FolderRow {

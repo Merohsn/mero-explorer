@@ -31,6 +31,8 @@ public class RecycleBinActivity extends AppCompatActivity {
     private Button emptyButton;
     private BinAdapter adapter;
 
+    private boolean entered;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         Prefs.init(this);
@@ -108,6 +110,10 @@ public class RecycleBinActivity extends AppCompatActivity {
         count.setText(getString(R.string.items_count, entries.size()));
         empty.setVisibility(entries.isEmpty() ? View.VISIBLE : View.GONE);
         emptyButton.setVisibility(entries.isEmpty() ? View.GONE : View.VISIBLE);
+        if (!entered && !entries.isEmpty()) {
+            entered = true;
+            Motion.cascadeWhenReady((ListView) findViewById(R.id.binList), true);
+        }
     }
 
     private void showEntry(final Trash.Entry entry) {

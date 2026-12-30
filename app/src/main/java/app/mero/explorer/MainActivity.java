@@ -452,13 +452,12 @@ public class MainActivity extends AppCompatActivity {
     /** The contents arriving: after the rows are in the adapter, never before. */
     private void animateIn() {
         Motion.enter(contentView, movingForward);
-        final android.widget.AbsListView showing = Prefs.viewMode(this) == 1 ? grid : list;
-        showing.post(new Runnable() {
-            @Override
-            public void run() {
-                Motion.stagger(showing);
-            }
-        });
+        Motion.cascadeWhenReady(visibleList(), movingForward);
+    }
+
+    /** Whichever of the two listings is on screen right now. */
+    private android.widget.AbsListView visibleList() {
+        return Prefs.viewMode(this) == 1 ? grid : list;
     }
 
     private void notifyBoth() {
@@ -692,10 +691,123 @@ public class MainActivity extends AppCompatActivity {
         view.setProgressBackgroundColorSchemeColor(Palette.surfaceHigh(this));
     }
 
-    /** Pull down, or Refresh: read the folder again and drop what was remembered. */
+    /**
+     * Pull down, or Refresh: read the folder again from disk. The rows that were there stay there,
+     * the scroll position is kept, and so is the selection for everything that still exists.
+     */
     private void refreshFolder() {
-        Listing.forget(currentDir == null ? null : currentDir.getAbsolutePath());
-        showCurrent();
+        if (!hasAccess()) {
+            stopRefreshing();
+            showCurrent();
+            return;
+        }
+        if (currentDir == null) {
+            loadRoots();
+            stopRefreshing();
+            return;
+        }
+        final File dir = currentDir;
+        final String first = firstVisiblePath();
+        final int offset = firstVisibleOffset();
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                final List<Item> loaded = new ArrayList<>();
+                String failure = null;
+                try {
+                    File[] children = dir.listFiles();
+                    boolean showHidden = Prefs.showHidden(MainActivity.this);
+                    if (children != null) {
+                        for (File child : children) {
+                            if (!showHidden && child.getName().startsWith(".")) {
+                                continue;
+                            }
+                            loaded.add(new Item(child));
+                        }
+                    }
+                    Collections.sort(loaded, Sorter.comparator(
+                            Prefs.sortKey(MainActivity.this),
+                            Prefs.sortAscending(MainActivity.this)));
+                    Listing.put(dir.getAbsolutePath(), loaded);
+                } catch (Throwable t) {
+                    failure = t.getMessage();
+                }
+                final String error = failure;
+                ui.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        stopRefreshing();
+                        if (isFinishing() || currentDir == null || !currentDir.equals(dir)) {
+                            return;
+                        }
+                        items.clear();
+                        items.addAll(loaded);
+                        pruneSelection();
+                        setSelectionMode(selectionMode);
+                        notifyBoth();
+                        applyViewMode();
+                        loading.setVisibility(View.GONE);
+                        empty.setVisibility(items.isEmpty() ? View.VISIBLE : View.GONE);
+                        updateHeader();
+                        restoreScroll(first, offset);
+                        if (error != null) {
+                            Ui.toast(MainActivity.this, getString(R.string.failed) + ": " + error);
+                        }
+                    }
+                });
+            }
+        }).start();
+    }
+
+    /** The path of the row at the top of the screen, so a refresh can come back to it. */
+    private String firstVisiblePath() {
+        android.widget.AbsListView view = visibleList();
+        if (view == null) {
+            return null;
+        }
+        int position = view.getFirstVisiblePosition();
+        if (position < 0 || position >= items.size()) {
+            return null;
+        }
+        return items.get(position).path();
+    }
+
+    private int firstVisibleOffset() {
+        android.widget.AbsListView view = visibleList();
+        if (view == null || view.getChildCount() == 0) {
+            return 0;
+        }
+        View top = view.getChildAt(0);
+        return top == null ? 0 : top.getTop();
+    }
+
+    private void restoreScroll(String path, int offset) {
+        if (path == null) {
+            return;
+        }
+        android.widget.AbsListView view = visibleList();
+        if (view == null) {
+            return;
+        }
+        for (int i = 0; i < items.size(); i++) {
+            if (path.equals(items.get(i).path())) {
+                view.setSelectionFromTop(i, offset);
+                return;
+            }
+        }
+    }
+
+    /** A tick on something that has since gone from the folder is not a tick. */
+    private void pruneSelection() {
+        if (selectedPaths.isEmpty()) {
+            return;
+        }
+        java.util.Iterator<String> walk = selectedPaths.iterator();
+        while (walk.hasNext()) {
+            if (!new File(walk.next()).exists()) {
+                walk.remove();
+            }
+        }
     }
 
     private void stopRefreshing() {

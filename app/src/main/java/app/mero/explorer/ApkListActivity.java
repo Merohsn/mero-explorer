@@ -323,12 +323,7 @@ public class ApkListActivity extends AppCompatActivity {
                     if (!arrived) {
                         arrived = true;
                         Motion.enter(contentFrame, true);
-                        list.post(new Runnable() {
-                            @Override
-                            public void run() {
-                                Motion.stagger(list);
-                            }
-                        });
+                        Motion.cascadeWhenReady(list, true);
                     }
                 }
             }

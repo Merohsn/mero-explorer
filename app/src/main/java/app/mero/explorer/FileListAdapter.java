@@ -93,6 +93,8 @@ class FileListAdapter extends BaseAdapter {
         view.animate().cancel();
         view.setAlpha(1f);
         view.setTranslationY(0f);
+        view.setScaleX(1f);
+        view.setScaleY(1f);
         Item item = items.get(position);
         View rowRoot = view.findViewById(R.id.rowRoot);
         ImageView icon = view.findViewById(R.id.rowIcon);

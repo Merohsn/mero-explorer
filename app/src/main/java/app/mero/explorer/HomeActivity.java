@@ -56,6 +56,10 @@ public class HomeActivity extends AppCompatActivity {
     private ImageView memoryIcon;
     private ImageButton searchButton;
     private ImageButton moreButton;
+    private androidx.swiperefreshlayout.widget.SwipeRefreshLayout swipeHome;
+    private View homeContent;
+    /** The cards arrive once, when the screen opens; a return to it is not a second entrance. */
+    private boolean entered;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -66,6 +70,8 @@ public class HomeActivity extends AppCompatActivity {
 
         root = findViewById(R.id.homeRoot);
         header = findViewById(R.id.homeHeader);
+        swipeHome = findViewById(R.id.swipeHome);
+        homeContent = findViewById(R.id.homeContent);
         title = findViewById(R.id.txtHomeTitle);
         searchButton = findViewById(R.id.btnHomeSearch);
         moreButton = findViewById(R.id.btnHomeMore);
@@ -116,12 +122,32 @@ public class HomeActivity extends AppCompatActivity {
                 }
             }
         });
+        wirePullToRefresh();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
         refresh();
+    }
+
+    /** Pull down on the home screen: the storage numbers, the bookmarks and the recent files again. */
+    private void wirePullToRefresh() {
+        if (swipeHome == null) {
+            return;
+        }
+        swipeHome.setColorSchemeColors(Palette.accent(this));
+        swipeHome.setProgressBackgroundColorSchemeColor(Palette.surfaceHigh(this));
+        swipeHome.setOnRefreshListener(
+                new androidx.swiperefreshlayout.widget.SwipeRefreshLayout.OnRefreshListener() {
+                    @Override
+                    public void onRefresh() {
+                        refresh();
+                        if (swipeHome != null) {
+                            swipeHome.setRefreshing(false);
+                        }
+                    }
+                });
     }
 
     private void showMenu(View anchor) {
@@ -178,6 +204,17 @@ public class HomeActivity extends AppCompatActivity {
         memoryIcon.setColorFilter(accent);
         bookmarksTitle.setTextColor(text);
         recentTitle.setTextColor(text);
+
+        if (!entered && homeContent != null) {
+            entered = true;
+            Motion.enter(homeContent, true);
+            homeContent.post(new Runnable() {
+                @Override
+                public void run() {
+                    Motion.cascadeChildren((android.view.ViewGroup) homeContent, true);
+                }
+            });
+        }
 
         // Once only: refresh() runs again on every resume, and the bar must not grow a
         // second menu and home each time.
