@@ -725,7 +725,9 @@ public class CategoryActivity extends AppCompatActivity {
         }
         applyViewMode();
         applySelection();
-        if (quietReload) {
+        boolean quiet = quietReload;
+        quietReload = false;
+        if (quiet) {
             Motion.settle(visibleList());
             return;
         }

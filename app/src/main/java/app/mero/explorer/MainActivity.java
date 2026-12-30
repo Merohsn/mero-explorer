@@ -743,6 +743,9 @@ public class MainActivity extends AppCompatActivity {
                         items.clear();
                         items.addAll(loaded);
                         pruneSelection();
+                        if (selectionMode && selectedPaths.isEmpty()) {
+                            exitSelection();
+                        }
                         setSelectionMode(selectionMode);
                         notifyBoth();
                         applyViewMode();
