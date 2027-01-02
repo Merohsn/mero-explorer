@@ -63,6 +63,8 @@ public class ApkListActivity extends AppCompatActivity {
     private long indexAt = -1;
     private long walkAt = -1;
     private boolean arrived;
+    /** When the last long press was handled, so the release that follows cannot undo it. */
+    private long lastHoldAt;
     /** What he has typed into this screen's search bar: it narrows the list, nothing else. */
     private String query = "";
 
@@ -169,6 +171,10 @@ public class ApkListActivity extends AppCompatActivity {
             @Override
             public void onItemClick(android.widget.AdapterView<?> parent, View view, int position, long id) {
                 if (position >= 0 && position < shown.size()) {
+                    if (System.currentTimeMillis() - lastHoldAt < 900) {
+                        Diag.note("list tap ignored, it was the release of a hold");
+                        return;
+                    }
                     if (selecting) {
                         toggleApk(shown.get(position));
                         return;
@@ -534,6 +540,7 @@ public class ApkListActivity extends AppCompatActivity {
 
     /** A long press starts selecting with that APK ticked; a tap installs, as it always did. */
     private void holdApk(Apk apk) {
+        lastHoldAt = System.currentTimeMillis();
         String path = apk.file.getAbsolutePath();
         Diag.note("row long-press arrived: " + apk.file.getName());
         if (selecting) {
@@ -796,6 +803,10 @@ public class ApkListActivity extends AppCompatActivity {
             view.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
+                    if (System.currentTimeMillis() - lastHoldAt < 900) {
+                        Diag.note("tap ignored, it was the release of a hold");
+                        return;
+                    }
                     if (selecting) {
                         toggleApk(apk);
                         return;

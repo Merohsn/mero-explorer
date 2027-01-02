@@ -71,6 +71,26 @@ public class CategoryActivity extends AppCompatActivity {
     /** A pull-down refresh: no centre spinner and no second entrance, the pull itself is the sign. */
     private boolean quietReload;
 
+    private long touchDownAt;
+    /** When the last long press was handled, so the release that follows cannot undo it. */
+    private long lastHoldAt;
+
+    @Override
+    public boolean dispatchTouchEvent(android.view.MotionEvent event) {
+        int action = event.getActionMasked();
+        if (action == android.view.MotionEvent.ACTION_DOWN) {
+            touchDownAt = System.currentTimeMillis();
+            Diag.note("touch down at " + (int) event.getX() + "," + (int) event.getY());
+        } else if (action == android.view.MotionEvent.ACTION_UP) {
+            Diag.note("touch up after " + (System.currentTimeMillis() - touchDownAt) + "ms");
+            touchDownAt = 0;
+        } else if (action == android.view.MotionEvent.ACTION_CANCEL) {
+            Diag.note("touch cancelled after " + (System.currentTimeMillis() - touchDownAt) + "ms");
+            touchDownAt = 0;
+        }
+        return super.dispatchTouchEvent(event);
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         Prefs.init(this);
@@ -157,6 +177,10 @@ public class CategoryActivity extends AppCompatActivity {
         adapter.setRowClickListener(new FileListAdapter.RowClickListener() {
             @Override
             public void onRowClick(Item item) {
+                if (System.currentTimeMillis() - lastHoldAt < 900) {
+                    Diag.note("tap ignored, it was the release of a hold");
+                    return;
+                }
                 if (selecting) {
                     togglePath(item.path());
                     return;
@@ -174,8 +198,19 @@ public class CategoryActivity extends AppCompatActivity {
         ((LongPressList) list).setOnHold(new LongPressList.OnHold() {
             @Override
             public void onHold(int position, View row) {
-                if (grouped || position < 0 || position >= items.size()) {
+                if (position < 0) {
                     Diag.note("hold on a category row with nothing behind it");
+                    return;
+                }
+                if (grouped) {
+                    // Images and Videos show folders here, not files.
+                    if (position < folders.size()) {
+                        Diag.note("hold selected folder " + folders.get(position).dir.getName());
+                        holdPath(folders.get(position).dir.getAbsolutePath());
+                    }
+                    return;
+                }
+                if (position >= items.size()) {
                     return;
                 }
                 Diag.note("hold selected " + items.get(position).file.getName());
@@ -204,6 +239,10 @@ public class CategoryActivity extends AppCompatActivity {
         gridAdapter.setRowClickListener(new FileListAdapter.RowClickListener() {
             @Override
             public void onRowClick(Item item) {
+                if (System.currentTimeMillis() - lastHoldAt < 900) {
+                    Diag.note("tap ignored, it was the release of a hold");
+                    return;
+                }
                 if (selecting) {
                     togglePath(item.path());
                     return;
@@ -220,8 +259,18 @@ public class CategoryActivity extends AppCompatActivity {
         ((LongPressGrid) grid).setOnHold(new LongPressList.OnHold() {
             @Override
             public void onHold(int position, View row) {
-                if (grouped || position < 0 || position >= items.size()) {
+                if (position < 0) {
                     Diag.note("hold on a category tile with nothing behind it");
+                    return;
+                }
+                if (grouped) {
+                    if (position < folders.size()) {
+                        Diag.note("hold selected folder " + folders.get(position).dir.getName());
+                        holdPath(folders.get(position).dir.getAbsolutePath());
+                    }
+                    return;
+                }
+                if (position >= items.size()) {
                     return;
                 }
                 Diag.note("hold selected " + items.get(position).file.getName());
@@ -247,6 +296,10 @@ public class CategoryActivity extends AppCompatActivity {
                     return;
                 }
                 if (position < 0 || position >= items.size()) {
+                    return;
+                }
+                if (System.currentTimeMillis() - lastHoldAt < 900) {
+                    Diag.note("list tap ignored, it was the release of a hold");
                     return;
                 }
                 if (selecting) {
@@ -385,6 +438,7 @@ public class CategoryActivity extends AppCompatActivity {
 
     /** A long press starts selecting with that item ticked. A tap opens, as it always did. */
     private void holdPath(String path) {
+        lastHoldAt = System.currentTimeMillis();
         Diag.note("hold: " + path);
         if (selecting) {
             togglePath(path);
@@ -490,8 +544,18 @@ public class CategoryActivity extends AppCompatActivity {
         ((LongPressGrid) grid).setOnHold(new LongPressList.OnHold() {
             @Override
             public void onHold(int position, View row) {
-                if (grouped || position < 0 || position >= items.size()) {
+                if (position < 0) {
                     Diag.note("hold on a category tile with nothing behind it");
+                    return;
+                }
+                if (grouped) {
+                    if (position < folders.size()) {
+                        Diag.note("hold selected folder " + folders.get(position).dir.getName());
+                        holdPath(folders.get(position).dir.getAbsolutePath());
+                    }
+                    return;
+                }
+                if (position >= items.size()) {
                     return;
                 }
                 Diag.note("hold selected " + items.get(position).file.getName());
@@ -983,6 +1047,9 @@ public class CategoryActivity extends AppCompatActivity {
             tile.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
+                    if (System.currentTimeMillis() - lastHoldAt < 900) {
+                        return;
+                    }
                     if (selecting) {
                         togglePath(folder.dir.getAbsolutePath());
                         return;
@@ -1087,6 +1154,9 @@ public class CategoryActivity extends AppCompatActivity {
             row.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
+                    if (System.currentTimeMillis() - lastHoldAt < 900) {
+                        return;
+                    }
                     if (selecting) {
                         togglePath(folder.dir.getAbsolutePath());
                         return;

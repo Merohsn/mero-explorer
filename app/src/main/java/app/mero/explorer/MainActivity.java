@@ -119,6 +119,30 @@ public class MainActivity extends AppCompatActivity {
         void onName(String name);
     }
 
+    private long touchDownAt;
+    /** When the last long press was handled, so the release that follows cannot undo it. */
+    private long lastHoldAt;
+
+    /**
+     * Every touch that reaches this screen is written down before anything else sees it. If a
+     * report says a long press did nothing, this line says whether the touch even arrived.
+     */
+    @Override
+    public boolean dispatchTouchEvent(android.view.MotionEvent event) {
+        int action = event.getActionMasked();
+        if (action == android.view.MotionEvent.ACTION_DOWN) {
+            touchDownAt = System.currentTimeMillis();
+            Diag.note("touch down at " + (int) event.getX() + "," + (int) event.getY());
+        } else if (action == android.view.MotionEvent.ACTION_UP) {
+            Diag.note("touch up after " + (System.currentTimeMillis() - touchDownAt) + "ms");
+            touchDownAt = 0;
+        } else if (action == android.view.MotionEvent.ACTION_CANCEL) {
+            Diag.note("touch cancelled after " + (System.currentTimeMillis() - touchDownAt) + "ms");
+            touchDownAt = 0;
+        }
+        return super.dispatchTouchEvent(event);
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         Prefs.init(this);
@@ -175,6 +199,7 @@ public class MainActivity extends AppCompatActivity {
 
         contentView = findViewById(R.id.content);
         restoreClipboard();
+        Diag.note("browser built, build " + Diag.build());
         Ui.applyBars(this, header, null, contentView);
         buildSelectionBar();
         applyColours();
@@ -206,6 +231,7 @@ public class MainActivity extends AppCompatActivity {
                     return;
                 }
                 Item item = items.get(position);
+                lastHoldAt = System.currentTimeMillis();
                 Diag.note("hold selected " + item.file.getName());
                 selectSingle(item);
             }
@@ -248,6 +274,7 @@ public class MainActivity extends AppCompatActivity {
                     return;
                 }
                 Item item = items.get(position);
+                lastHoldAt = System.currentTimeMillis();
                 Diag.note("hold selected " + item.file.getName());
                 selectSingle(item);
             }
@@ -1571,6 +1598,7 @@ public class MainActivity extends AppCompatActivity {
      * mode is on, a single tap ticks and unticks, so nothing has to be held down twice.
      */
     private void handleRowLongClick(Item item, View anchor) {
+        lastHoldAt = System.currentTimeMillis();
         Diag.note("row long-press arrived: " + item.file.getName());
         if (selectionMode) {
             toggle(item);
@@ -1580,6 +1608,12 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void handleRowClick(Item item) {
+        if (System.currentTimeMillis() - lastHoldAt < 900) {
+            // The release that ends a long press also looks like a tap. Acting on it would tick
+            // the row and immediately untick it, which is a long press that appears to do nothing.
+            Diag.note("tap ignored, it was the release of a hold");
+            return;
+        }
         if (selectionMode) {
             toggle(item);
             return;

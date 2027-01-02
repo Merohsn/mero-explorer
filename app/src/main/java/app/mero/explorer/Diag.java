@@ -22,6 +22,7 @@ final class Diag {
     private static final List<String> LINES = new ArrayList<>();
     private static final SimpleDateFormat CLOCK = new SimpleDateFormat("HH:mm:ss", Locale.US);
     private static Context app;
+    private static String build = "";
 
     private Diag() {
     }
@@ -39,6 +40,15 @@ final class Diag {
                 }
             }
         }
+    }
+
+    /** Which build this record came from, so a line pasted into a message proves its own origin. */
+    static void setBuild(String version) {
+        build = version == null ? "" : version;
+    }
+
+    static String build() {
+        return build;
     }
 
     /** One line: what arrived, and what the app did with it. */
@@ -68,9 +78,9 @@ final class Diag {
             }
         }
         if (text.length() == 0) {
-            return "Nothing recorded yet.";
+            return "Nothing recorded yet. Build " + build + ".";
         }
-        return text.toString();
+        return "Mero Explorer " + build + "\n" + text;
     }
 
     /** The last few lines, for the corner of a screen. */

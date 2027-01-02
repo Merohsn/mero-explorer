@@ -239,7 +239,8 @@ public class SettingsActivity extends AppCompatActivity {
         String last = Diag.tail(1);
         if (last != null && last.trim().length() > 0) {
             TextView gesture = new TextView(this);
-            gesture.setText(last.trim());
+            gesture.setText((Diag.build().length() == 0 ? "" : "v" + Diag.build() + "  ")
+                    + last.trim());
             gesture.setTextSize(11);
             gesture.setTextColor(dim);
             gesture.setGravity(Gravity.CENTER);

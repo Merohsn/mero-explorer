@@ -24,6 +24,10 @@ public class MeroApp extends Application {
     @Override
     public void onCreate() {
         Diag.init(this);
+        try {
+            Diag.setBuild(getPackageManager().getPackageInfo(getPackageName(), 0).versionName);
+        } catch (Throwable ignored) {
+        }
         super.onCreate();
         try {
             Prefs.init(this);
