@@ -171,6 +171,17 @@ public class CategoryActivity extends AppCompatActivity {
         });
         final ListView list = findViewById(R.id.categoryList);
         list.setAdapter(adapter);
+        ((LongPressList) list).setOnHold(new LongPressList.OnHold() {
+            @Override
+            public void onHold(int position, View row) {
+                if (grouped || position < 0 || position >= items.size()) {
+                    Diag.note("hold on a category row with nothing behind it");
+                    return;
+                }
+                Diag.note("hold selected " + items.get(position).file.getName());
+                holdPath(items.get(position).path());
+            }
+        });
         list.setOnItemLongClickListener(new AdapterView.OnItemLongClickListener() {
             @Override
             public boolean onItemLongClick(AdapterView<?> parent, View view, int position, long id) {
@@ -206,6 +217,17 @@ public class CategoryActivity extends AppCompatActivity {
             }
         });
         grid.setAdapter(gridAdapter);
+        ((LongPressGrid) grid).setOnHold(new LongPressList.OnHold() {
+            @Override
+            public void onHold(int position, View row) {
+                if (grouped || position < 0 || position >= items.size()) {
+                    Diag.note("hold on a category tile with nothing behind it");
+                    return;
+                }
+                Diag.note("hold selected " + items.get(position).file.getName());
+                holdPath(items.get(position).path());
+            }
+        });
         grid.setOnItemLongClickListener(new AdapterView.OnItemLongClickListener() {
             @Override
             public boolean onItemLongClick(AdapterView<?> parent, View view, int position, long id) {
@@ -363,6 +385,7 @@ public class CategoryActivity extends AppCompatActivity {
 
     /** A long press starts selecting with that item ticked. A tap opens, as it always did. */
     private void holdPath(String path) {
+        Diag.note("hold: " + path);
         if (selecting) {
             togglePath(path);
             return;
@@ -464,6 +487,17 @@ public class CategoryActivity extends AppCompatActivity {
         if (gridMode) {
             if (grid.getAdapter() != gridAdapter) {
                 grid.setAdapter(gridAdapter);
+        ((LongPressGrid) grid).setOnHold(new LongPressList.OnHold() {
+            @Override
+            public void onHold(int position, View row) {
+                if (grouped || position < 0 || position >= items.size()) {
+                    Diag.note("hold on a category tile with nothing behind it");
+                    return;
+                }
+                Diag.note("hold selected " + items.get(position).file.getName());
+                holdPath(items.get(position).path());
+            }
+        });
         grid.setOnItemLongClickListener(new AdapterView.OnItemLongClickListener() {
             @Override
             public boolean onItemLongClick(AdapterView<?> parent, View view, int position, long id) {

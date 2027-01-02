@@ -198,6 +198,18 @@ public class MainActivity extends AppCompatActivity {
             }
         });
         list.setAdapter(adapter);
+        ((LongPressList) list).setOnHold(new LongPressList.OnHold() {
+            @Override
+            public void onHold(int position, View row) {
+                if (position < 0 || position >= items.size()) {
+                    Diag.note("hold on empty space, ignored");
+                    return;
+                }
+                Item item = items.get(position);
+                Diag.note("hold selected " + item.file.getName());
+                selectSingle(item);
+            }
+        });
         list.setOnItemLongClickListener(new AdapterView.OnItemLongClickListener() {
             @Override
             public boolean onItemLongClick(AdapterView<?> parent, View view, int position, long id) {
@@ -228,6 +240,18 @@ public class MainActivity extends AppCompatActivity {
             }
         });
         grid.setAdapter(gridAdapter);
+        ((LongPressGrid) grid).setOnHold(new LongPressList.OnHold() {
+            @Override
+            public void onHold(int position, View row) {
+                if (position < 0 || position >= items.size()) {
+                    Diag.note("hold on empty grid space, ignored");
+                    return;
+                }
+                Item item = items.get(position);
+                Diag.note("hold selected " + item.file.getName());
+                selectSingle(item);
+            }
+        });
         grid.setOnItemLongClickListener(new AdapterView.OnItemLongClickListener() {
             @Override
             public boolean onItemLongClick(AdapterView<?> parent, View view, int position, long id) {
@@ -540,6 +564,8 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void applySelectionBar() {
+        Diag.note("bar " + (selectionBar == null ? "not built"
+                : selectionMode ? "shown" : "hidden") + ", ticks " + selectedPaths.size());
         SelectionBar.setVisible(selectionBar, selectionMode);
         if (fab != null) {
             fab.setVisibility(selectionMode ? View.GONE : View.VISIBLE);
@@ -1165,6 +1191,8 @@ public class MainActivity extends AppCompatActivity {
         setSelectionMode(true);
         notifyBoth();
         updateHeader();
+        Diag.note("selection on, 1 ticked, bar " + (selectionBar == null ? "missing"
+                : selectionBar.getVisibility() == View.VISIBLE ? "visible" : "hidden"));
     }
 
     private void showRowMenu(final Item item, View anchor) {
@@ -1482,6 +1510,7 @@ public class MainActivity extends AppCompatActivity {
     /** Reads back what was left waiting to be pasted, if anything. */
     private void restoreClipboard() {
         clipboard.clear();
+        Diag.note("screen built, clipboard had " + Prefs.clipboard(this).size() + " item(s)");
         for (String path : Prefs.clipboard(this)) {
             File file = new File(path);
             if (file.exists()) {
@@ -1542,6 +1571,7 @@ public class MainActivity extends AppCompatActivity {
      * mode is on, a single tap ticks and unticks, so nothing has to be held down twice.
      */
     private void handleRowLongClick(Item item, View anchor) {
+        Diag.note("row long-press arrived: " + item.file.getName());
         if (selectionMode) {
             toggle(item);
             return;
@@ -1666,6 +1696,8 @@ public class MainActivity extends AppCompatActivity {
 
     private void startPaste(int mode) {
         List<File> files = selectedFiles();
+        Diag.note("copy asked: " + files.size() + " file(s) from " + selectedPaths.size()
+                + " tick(s), selection " + (selectionMode ? "on" : "off"));
         if (files.isEmpty()) {
             Ui.toast(this, getString(R.string.nothing_selected));
             return;
@@ -1683,11 +1715,14 @@ public class MainActivity extends AppCompatActivity {
         setSelectionMode(false);
         notifyBoth();
         updateHeader();
+        Diag.note("copy: " + files.size() + " item(s) waiting, mode " + mode);
         Ui.toast(this, getString(mode == PASTE_MOVE ? R.string.hint_cut : R.string.hint_copied));
     }
 
     private void doPaste() {
         final File target = currentDir;
+        Diag.note("paste asked: " + clipboard.size() + " item(s) into "
+                + (target == null ? "nothing" : target.getAbsolutePath()));
         if (target == null || clipboard.isEmpty()) {
             pasteMode = PASTE_NONE;
             return;

@@ -258,4 +258,6 @@
     <string name="motion_off">بلا حركة</string>
     <string name="motion_spring">نابضة، تصل بارتداد خفيف</string>
     <string name="motion_stack">متراكمة، المحتويات تنزلق ككومة</string>
+    <string name="settings_gestures">آخر الإيماءات</string>
+    <string name="settings_gestures_summary">ما وصل التطبيق وما فعله</string>
 </resources>

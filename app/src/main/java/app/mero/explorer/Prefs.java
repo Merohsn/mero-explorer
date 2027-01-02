@@ -168,6 +168,15 @@ public final class Prefs {
         return p(context).getString("apkTiming", "");
     }
 
+    /** The last gestures the app received, so a report of "nothing happened" can be checked. */
+    public static void setGestureLog(Context context, String value) {
+        p(context).edit().putString("gestureLog", value).apply();
+    }
+
+    public static String gestureLog(Context context) {
+        return p(context).getString("gestureLog", "");
+    }
+
     /** The files waiting to be pasted, and whether the paste moves or copies them. */
     public static void setClipboard(Context context, java.util.List<String> paths, int mode) {
         StringBuilder text = new StringBuilder();

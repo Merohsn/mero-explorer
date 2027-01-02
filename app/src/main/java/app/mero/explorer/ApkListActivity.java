@@ -144,6 +144,16 @@ public class ApkListActivity extends AppCompatActivity {
 
         adapter = new ApkAdapter();
         list.setAdapter(adapter);
+        ((LongPressList) list).setOnHold(new LongPressList.OnHold() {
+            @Override
+            public void onHold(int position, View row) {
+                if (position < 0 || position >= shown.size()) {
+                    return;
+                }
+                Diag.note("hold selected " + shown.get(position).file.getName());
+                holdApk(shown.get(position));
+            }
+        });
         list.setOnItemLongClickListener(new android.widget.AdapterView.OnItemLongClickListener() {
             @Override
             public boolean onItemLongClick(android.widget.AdapterView<?> parent, View view,
@@ -525,6 +535,7 @@ public class ApkListActivity extends AppCompatActivity {
     /** A long press starts selecting with that APK ticked; a tap installs, as it always did. */
     private void holdApk(Apk apk) {
         String path = apk.file.getAbsolutePath();
+        Diag.note("row long-press arrived: " + apk.file.getName());
         if (selecting) {
             toggleApk(apk);
             return;

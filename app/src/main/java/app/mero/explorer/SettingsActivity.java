@@ -203,6 +203,14 @@ public class SettingsActivity extends AppCompatActivity {
                     }
                 }));
 
+        content.addView(row(R.drawable.ic_recent, getString(R.string.settings_gestures),
+                getString(R.string.settings_gestures_summary), null, new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        showGestures();
+                    }
+                }));
+
         content.addView(row(R.drawable.ic_crash, getString(R.string.settings_crashes),
                 getString(R.string.settings_crashes_summary), null, new View.OnClickListener() {
                     @Override
@@ -226,6 +234,19 @@ public class SettingsActivity extends AppCompatActivity {
         version.setGravity(Gravity.CENTER);
         version.setPadding(0, Palette.dp(this, 24), 0, 0);
         content.addView(version);
+
+        // The last gesture, on the screen itself: one screenshot answers the question.
+        String last = Diag.tail(1);
+        if (last != null && last.trim().length() > 0) {
+            TextView gesture = new TextView(this);
+            gesture.setText(last.trim());
+            gesture.setTextSize(11);
+            gesture.setTextColor(dim);
+            gesture.setGravity(Gravity.CENTER);
+            gesture.setPadding(Palette.dp(this, 12), Palette.dp(this, 10),
+                    Palette.dp(this, 12), 0);
+            content.addView(gesture);
+        }
 
         String timing = Prefs.apkTiming(this);
         if (timing != null && timing.length() > 0) {
@@ -262,6 +283,42 @@ public class SettingsActivity extends AppCompatActivity {
         button.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
         return button;
+    }
+
+    /**
+     * What the app last received and what it did with it. This is how a "nothing happened" report
+     * gets answered by looking: the line either shows the hold arriving, or shows what arrived
+     * instead, and either way nobody has to guess.
+     */
+    private void showGestures() {
+        String text = Diag.dump();
+        final TextView body = new TextView(this);
+        body.setText(text);
+        body.setTextSize(12);
+        body.setTextIsSelectable(true);
+        body.setTypeface(android.graphics.Typeface.MONOSPACE);
+        body.setTextColor(Palette.text(this));
+        int pad = Palette.dp(this, 14);
+        body.setPadding(pad, pad, pad, pad);
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.settings_gestures)
+                .setView(new android.widget.ScrollView(this) {{
+                    addView(body);
+                }})
+                .setNegativeButton(R.string.btn_cancel, null)
+                .setNeutralButton(R.string.crash_copy, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        android.content.ClipboardManager clipboard =
+                                (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                        if (clipboard != null) {
+                            clipboard.setPrimaryClip(android.content.ClipData.newPlainText(
+                                    getString(R.string.settings_gestures), Diag.dump()));
+                            Ui.toast(SettingsActivity.this, getString(R.string.crash_copied));
+                        }
+                    }
+                })
+                .show();
     }
 
     private View row(int iconRes, String title, String subtitle, View accessory,

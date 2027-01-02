@@ -269,4 +269,6 @@
     <string name="motion_off">Off</string>
     <string name="motion_spring">Spring, arrives with a little bounce</string>
     <string name="motion_stack">Stack, contents slide in as a stack</string>
+    <string name="settings_gestures">Last gestures</string>
+    <string name="settings_gestures_summary">What the app received and what it did</string>
 </resources>

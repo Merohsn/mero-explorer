@@ -23,6 +23,7 @@ public class MeroApp extends Application {
 
     @Override
     public void onCreate() {
+        Diag.init(this);
         super.onCreate();
         try {
             Prefs.init(this);

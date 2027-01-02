@@ -169,7 +169,7 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent">
 
-            <ListView
+            <app.mero.explorer.LongPressList
                 android:id="@+id/list"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
@@ -185,7 +185,7 @@
             android:layout_height="match_parent"
             android:visibility="gone">
 
-            <GridView
+            <app.mero.explorer.LongPressGrid
                 android:id="@+id/grid"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
