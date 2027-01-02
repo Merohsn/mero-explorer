@@ -300,6 +300,13 @@ final class Motion {
                 .setDuration(BAR_MS)
                 .setInterpolator(style == SPRING
                         ? new OvershootInterpolator(1.1f) : new DecelerateInterpolator(1.6f))
+                .withEndAction(new Runnable() {
+                    @Override
+                    public void run() {
+                        bar.setAlpha(1f);
+                        bar.setTranslationY(0f);
+                    }
+                })
                 .start();
     }
 

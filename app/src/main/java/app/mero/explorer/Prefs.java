@@ -168,6 +168,39 @@ public final class Prefs {
         return p(context).getString("apkTiming", "");
     }
 
+    /** The files waiting to be pasted, and whether the paste moves or copies them. */
+    public static void setClipboard(Context context, java.util.List<String> paths, int mode) {
+        StringBuilder text = new StringBuilder();
+        for (String path : paths) {
+            text.append(path).append('\n');
+        }
+        p(context).edit().putString("clipboard", text.toString())
+                .putInt("clipboardMode", mode).apply();
+    }
+
+    public static java.util.List<String> clipboard(Context context) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        String text = p(context).getString("clipboard", "");
+        if (text == null || text.length() == 0) {
+            return out;
+        }
+        for (String line : text.split("\n")) {
+            if (line.length() > 0) {
+                out.add(line);
+            }
+        }
+        return out;
+    }
+
+    /** 0 = nothing waiting, 1 = copy, 2 = move. */
+    public static int clipboardMode(Context context) {
+        return p(context).getInt("clipboardMode", 0);
+    }
+
+    public static void clearClipboard(Context context) {
+        p(context).edit().remove("clipboard").remove("clipboardMode").apply();
+    }
+
     /** How things move: 0 = off, 1 = spring, 2 = stack. */
     public static int motionStyle(Context context) {
         return p(context).getInt("motion", 1);

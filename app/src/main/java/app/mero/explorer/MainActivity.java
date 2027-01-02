@@ -174,6 +174,7 @@ public class MainActivity extends AppCompatActivity {
         });
 
         contentView = findViewById(R.id.content);
+        restoreClipboard();
         Ui.applyBars(this, header, null, contentView);
         buildSelectionBar();
         applyColours();
@@ -197,6 +198,16 @@ public class MainActivity extends AppCompatActivity {
             }
         });
         list.setAdapter(adapter);
+        list.setOnItemLongClickListener(new AdapterView.OnItemLongClickListener() {
+            @Override
+            public boolean onItemLongClick(AdapterView<?> parent, View view, int position, long id) {
+                if (position < 0 || position >= items.size()) {
+                    return false;
+                }
+                handleRowLongClick(items.get(position), view);
+                return true;
+            }
+        });
 
         gridAdapter = new FileGridAdapter(this, items, selectedPaths);
         gridAdapter.setRowClickListener(new FileListAdapter.RowClickListener() {
@@ -217,6 +228,16 @@ public class MainActivity extends AppCompatActivity {
             }
         });
         grid.setAdapter(gridAdapter);
+        grid.setOnItemLongClickListener(new AdapterView.OnItemLongClickListener() {
+            @Override
+            public boolean onItemLongClick(AdapterView<?> parent, View view, int position, long id) {
+                if (position < 0 || position >= items.size()) {
+                    return false;
+                }
+                handleRowLongClick(items.get(position), view);
+                return true;
+            }
+        });
         grid.setOnItemClickListener(new AdapterView.OnItemClickListener() {
             @Override
             public void onItemClick(AdapterView<?> parent, View view, int position, long id) {
@@ -973,6 +994,7 @@ public class MainActivity extends AppCompatActivity {
             txtTitle.setText(name == null || name.isEmpty() ? "/" : name);
             txtSub.setText(currentDir.getAbsolutePath());
         }
+        applyPasteButton();
     }
 
     /** Opens a folder and remembers the step, so back walks the tree he actually walked. */
@@ -1457,9 +1479,43 @@ public class MainActivity extends AppCompatActivity {
         menu.show();
     }
 
+    /** Reads back what was left waiting to be pasted, if anything. */
+    private void restoreClipboard() {
+        clipboard.clear();
+        for (String path : Prefs.clipboard(this)) {
+            File file = new File(path);
+            if (file.exists()) {
+                clipboard.add(file);
+            }
+        }
+        int mode = Prefs.clipboardMode(this);
+        pasteMode = clipboard.isEmpty() || mode == 0 ? PASTE_NONE : mode;
+        if (clipboard.isEmpty()) {
+            Prefs.clearClipboard(this);
+        }
+    }
+
+    /** The paste button appears only while something is waiting, and pastes into this folder. */
+    private void applyPasteButton() {
+        ImageButton paste = findViewById(R.id.btnSimplePaste);
+        if (paste == null) {
+            return;
+        }
+        boolean waiting = !clipboard.isEmpty() && currentDir != null;
+        paste.setVisibility(waiting ? View.VISIBLE : View.GONE);
+        paste.setColorFilter(Palette.text(this));
+        paste.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                doPaste();
+            }
+        });
+    }
+
     private void clearClipboard() {
         pasteMode = PASTE_NONE;
         clipboard.clear();
+        Prefs.clearClipboard(this);
         updateHeader();
         Ui.toast(this, getString(R.string.menu_clear_clipboard));
     }
@@ -1617,6 +1673,11 @@ public class MainActivity extends AppCompatActivity {
         clipboard.clear();
         clipboard.addAll(files);
         pasteMode = mode;
+        java.util.List<String> paths = new ArrayList<>();
+        for (File file : files) {
+            paths.add(file.getAbsolutePath());
+        }
+        Prefs.setClipboard(this, paths, mode);
         selectionMode = false;
         selectedPaths.clear();
         setSelectionMode(false);
@@ -1635,6 +1696,7 @@ public class MainActivity extends AppCompatActivity {
         final List<File> sources = new ArrayList<>(clipboard);
         pasteMode = PASTE_NONE;
         clipboard.clear();
+        Prefs.clearClipboard(this);
         runOp(move ? R.string.op_move_title : R.string.op_copy_title, new Op() {
             @Override
             public void run(Fs.Progress progress) throws Exception {

@@ -171,6 +171,16 @@ public class CategoryActivity extends AppCompatActivity {
         });
         final ListView list = findViewById(R.id.categoryList);
         list.setAdapter(adapter);
+        list.setOnItemLongClickListener(new AdapterView.OnItemLongClickListener() {
+            @Override
+            public boolean onItemLongClick(AdapterView<?> parent, View view, int position, long id) {
+                if (grouped || position < 0 || position >= items.size()) {
+                    return false;
+                }
+                holdPath(items.get(position).path());
+                return true;
+            }
+        });
 
         grid = findViewById(R.id.categoryGrid);
         gridAdapter = new FileGridAdapter(this, items, picked);
@@ -196,6 +206,16 @@ public class CategoryActivity extends AppCompatActivity {
             }
         });
         grid.setAdapter(gridAdapter);
+        grid.setOnItemLongClickListener(new AdapterView.OnItemLongClickListener() {
+            @Override
+            public boolean onItemLongClick(AdapterView<?> parent, View view, int position, long id) {
+                if (grouped || position < 0 || position >= items.size()) {
+                    return false;
+                }
+                holdPath(items.get(position).path());
+                return true;
+            }
+        });
 
         AdapterView.OnItemClickListener click = new AdapterView.OnItemClickListener() {
             @Override
@@ -444,6 +464,16 @@ public class CategoryActivity extends AppCompatActivity {
         if (gridMode) {
             if (grid.getAdapter() != gridAdapter) {
                 grid.setAdapter(gridAdapter);
+        grid.setOnItemLongClickListener(new AdapterView.OnItemLongClickListener() {
+            @Override
+            public boolean onItemLongClick(AdapterView<?> parent, View view, int position, long id) {
+                if (grouped || position < 0 || position >= items.size()) {
+                    return false;
+                }
+                holdPath(items.get(position).path());
+                return true;
+            }
+        });
             }
             gridAdapter.notifyDataSetChanged();
         } else {

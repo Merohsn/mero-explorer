@@ -218,8 +218,8 @@
     <string name="menu_clear_clipboard">Clear clipboard</string>
     <string name="dialog_move_to">Move to</string>
     <string name="btn_move_here">Move here</string>
-    <string name="hint_copied">Copied. Open the folder you want, tap +, then Paste here.</string>
-    <string name="hint_cut">Cut. Open the folder you want, tap +, then Paste here.</string>
+    <string name="hint_copied">Copied. Open the folder you want, then tap the paste button at the top.</string>
+    <string name="hint_cut">Cut. Open the folder you want, then tap the paste button at the top.</string>
     <string name="action_colour">Colour</string>
     <string name="colour_default">Default colour</string>
     <string name="settings_colours_count">%1$d colours</string>

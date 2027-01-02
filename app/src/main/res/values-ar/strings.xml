@@ -207,8 +207,8 @@
     <string name="menu_clear_clipboard">إفراغ الحافظة</string>
     <string name="dialog_move_to">النقل إلى</string>
     <string name="btn_move_here">انقل هنا</string>
-    <string name="hint_copied">تم النسخ. افتح المجلد الهدف، اضغط + ثم «لصق هنا».</string>
-    <string name="hint_cut">تم القص. افتح المجلد الهدف، اضغط + ثم «لصق هنا».</string>
+    <string name="hint_copied">تم النسخ. افتح المجلد المطلوب ثم اضغط زر اللصق بالأعلى.</string>
+    <string name="hint_cut">تم القص. افتح المجلد المطلوب ثم اضغط زر اللصق بالأعلى.</string>
     <string name="action_colour">اللون</string>
     <string name="colour_default">اللون الافتراضي</string>
     <string name="settings_colours_count">%1$d لونًا</string>

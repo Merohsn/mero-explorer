@@ -144,6 +144,17 @@ public class ApkListActivity extends AppCompatActivity {
 
         adapter = new ApkAdapter();
         list.setAdapter(adapter);
+        list.setOnItemLongClickListener(new android.widget.AdapterView.OnItemLongClickListener() {
+            @Override
+            public boolean onItemLongClick(android.widget.AdapterView<?> parent, View view,
+                                           int position, long id) {
+                if (position < 0 || position >= shown.size()) {
+                    return false;
+                }
+                holdApk(shown.get(position));
+                return true;
+            }
+        });
         list.setOnItemClickListener(new android.widget.AdapterView.OnItemClickListener() {
             @Override
             public void onItemClick(android.widget.AdapterView<?> parent, View view, int position, long id) {
