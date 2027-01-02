@@ -72,6 +72,10 @@ public class CategoryActivity extends AppCompatActivity {
     private boolean quietReload;
 
     private long touchDownAt;
+    private float touchDownX;
+    private float touchDownY;
+    private int touchMoves;
+    private float touchTravel;
     /** When the last long press was handled, so the release that follows cannot undo it. */
     private long lastHoldAt;
 
@@ -80,12 +84,23 @@ public class CategoryActivity extends AppCompatActivity {
         int action = event.getActionMasked();
         if (action == android.view.MotionEvent.ACTION_DOWN) {
             touchDownAt = System.currentTimeMillis();
-            Diag.note("touch down at " + (int) event.getX() + "," + (int) event.getY());
+            touchDownX = event.getX();
+            touchDownY = event.getY();
+            touchMoves = 0;
+            touchTravel = 0f;
+            Diag.note("down code 0 at " + (int) touchDownX + "," + (int) touchDownY);
+        } else if (action == android.view.MotionEvent.ACTION_MOVE) {
+            touchMoves++;
+            float dx = event.getX() - touchDownX;
+            float dy = event.getY() - touchDownY;
+            touchTravel = Math.max(touchTravel, (float) Math.sqrt(dx * dx + dy * dy));
         } else if (action == android.view.MotionEvent.ACTION_UP) {
-            Diag.note("touch up after " + (System.currentTimeMillis() - touchDownAt) + "ms");
+            Diag.note("up code 1 after " + (System.currentTimeMillis() - touchDownAt)
+                    + "ms, " + touchMoves + " moves, travelled " + (int) touchTravel + "px");
             touchDownAt = 0;
         } else if (action == android.view.MotionEvent.ACTION_CANCEL) {
-            Diag.note("touch cancelled after " + (System.currentTimeMillis() - touchDownAt) + "ms");
+            Diag.note("cancel code 3 after " + (System.currentTimeMillis() - touchDownAt)
+                    + "ms, " + touchMoves + " moves, travelled " + (int) touchTravel + "px");
             touchDownAt = 0;
         }
         return super.dispatchTouchEvent(event);
@@ -448,6 +463,7 @@ public class CategoryActivity extends AppCompatActivity {
         picked.add(path);
         selecting = true;
         applySelection();
+        noteSelectionLater();
     }
 
     /** Inside the mode a single tap ticks and unticks. */
@@ -479,6 +495,16 @@ public class CategoryActivity extends AppCompatActivity {
         selecting = false;
         picked.clear();
         applySelection();
+    }
+
+    private void noteSelectionLater() {
+        ui.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                Diag.note("a moment later: selecting " + (selecting ? "on" : "off")
+                        + ", ticks " + picked.size());
+            }
+        }, 350);
     }
 
     private void applySelection() {

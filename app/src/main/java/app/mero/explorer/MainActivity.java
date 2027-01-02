@@ -120,6 +120,10 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private long touchDownAt;
+    private float touchDownX;
+    private float touchDownY;
+    private int touchMoves;
+    private float touchTravel;
     /** When the last long press was handled, so the release that follows cannot undo it. */
     private long lastHoldAt;
 
@@ -132,12 +136,23 @@ public class MainActivity extends AppCompatActivity {
         int action = event.getActionMasked();
         if (action == android.view.MotionEvent.ACTION_DOWN) {
             touchDownAt = System.currentTimeMillis();
-            Diag.note("touch down at " + (int) event.getX() + "," + (int) event.getY());
+            touchDownX = event.getX();
+            touchDownY = event.getY();
+            touchMoves = 0;
+            touchTravel = 0f;
+            Diag.note("down code 0 at " + (int) touchDownX + "," + (int) touchDownY);
+        } else if (action == android.view.MotionEvent.ACTION_MOVE) {
+            touchMoves++;
+            float dx = event.getX() - touchDownX;
+            float dy = event.getY() - touchDownY;
+            touchTravel = Math.max(touchTravel, (float) Math.sqrt(dx * dx + dy * dy));
         } else if (action == android.view.MotionEvent.ACTION_UP) {
-            Diag.note("touch up after " + (System.currentTimeMillis() - touchDownAt) + "ms");
+            Diag.note("up code 1 after " + (System.currentTimeMillis() - touchDownAt)
+                    + "ms, " + touchMoves + " moves, travelled " + (int) touchTravel + "px");
             touchDownAt = 0;
         } else if (action == android.view.MotionEvent.ACTION_CANCEL) {
-            Diag.note("touch cancelled after " + (System.currentTimeMillis() - touchDownAt) + "ms");
+            Diag.note("cancel code 3 after " + (System.currentTimeMillis() - touchDownAt)
+                    + "ms, " + touchMoves + " moves, travelled " + (int) touchTravel + "px");
             touchDownAt = 0;
         }
         return super.dispatchTouchEvent(event);
@@ -395,6 +410,24 @@ public class MainActivity extends AppCompatActivity {
             }
         });
 
+        ImageButton select = findViewById(R.id.btnSelect);
+        select.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (selectionMode) {
+                    Diag.note("select button: leaving selection");
+                    exitSelection();
+                    return;
+                }
+                selectionMode = true;
+                selectedPaths.clear();
+                setSelectionMode(true);
+                notifyBoth();
+                updateHeader();
+                Diag.note("select button: selection on, nothing ticked yet");
+            }
+        });
+
         btnMore.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -645,6 +678,10 @@ public class MainActivity extends AppCompatActivity {
         txtSub.setTextColor(Palette.textDim(this));
         btnBack.setColorFilter(textColour);
         btnMore.setColorFilter(textColour);
+        ImageButton selectButton = findViewById(R.id.btnSelect);
+        if (selectButton != null) {
+            selectButton.setColorFilter(selectionMode ? accent : textColour);
+        }
 
         banner.setBackgroundColor(Palette.surfaceStrong(this));
         bannerTitle.setTextColor(textColour);
@@ -1220,6 +1257,16 @@ public class MainActivity extends AppCompatActivity {
         updateHeader();
         Diag.note("selection on, 1 ticked, bar " + (selectionBar == null ? "missing"
                 : selectionBar.getVisibility() == View.VISIBLE ? "visible" : "hidden"));
+        // A moment later, say what the selection actually is: this is what shows anything that
+        // clears it straight after it is made.
+        final String ticked = item.file.getName();
+        ui.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                Diag.note("a moment later: selection " + (selectionMode ? "on" : "off")
+                        + ", ticks " + selectedPaths.size() + ", was " + ticked);
+            }
+        }, 350);
     }
 
     private void showRowMenu(final Item item, View anchor) {

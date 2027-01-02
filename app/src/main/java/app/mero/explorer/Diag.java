@@ -18,7 +18,7 @@ import java.util.Locale;
  */
 final class Diag {
 
-    private static final int KEEP = 24;
+    private static final int KEEP = 60;
     private static final List<String> LINES = new ArrayList<>();
     private static final SimpleDateFormat CLOCK = new SimpleDateFormat("HH:mm:ss", Locale.US);
     private static Context app;
@@ -81,6 +81,25 @@ final class Diag {
             return "Nothing recorded yet. Build " + build + ".";
         }
         return "Mero Explorer " + build + "\n" + text;
+    }
+
+    /**
+     * The newest line about a gesture that matters: a hold, a selection, a copy or a paste. A
+     * plain tap on the way to Settings is not what a report is about, so it is skipped.
+     */
+    static String lastGestureLine() {
+        synchronized (LINES) {
+            for (int i = LINES.size() - 1; i >= 0; i--) {
+                String line = LINES.get(i);
+                String lower = line.toLowerCase(java.util.Locale.US);
+                if (lower.contains("hold") || lower.contains("selection") || lower.contains("copy")
+                        || lower.contains("paste") || lower.contains("ignored")
+                        || lower.contains("cancel")) {
+                    return line;
+                }
+            }
+            return LINES.isEmpty() ? "" : LINES.get(LINES.size() - 1);
+        }
     }
 
     /** The last few lines, for the corner of a screen. */

@@ -57,7 +57,7 @@ final class LongPressList extends ListView {
     static final class HoldWatch {
 
         private static final long HOLD_MS = 480;
-        private static final int SLOP_DP = 18;
+        private static final int SLOP_DP = 28;
 
         OnHold listener;
         private float downX;
@@ -77,16 +77,32 @@ final class LongPressList extends ListView {
             }
         };
 
-        /** The row under the finger, worked out from the touch's place on the screen. */
-        private static int pointToPosition(View host, float rawX, float rawY) {
-            if (host instanceof android.widget.AbsListView) {
-                android.widget.AbsListView view = (android.widget.AbsListView) host;
-                int[] location = new int[2];
-                view.getLocationOnScreen(location);
-                int x = (int) rawX - location[0];
-                int y = (int) rawY - location[1];
-                return view.pointToPosition(x, y);
+        /**
+         * The row under the finger. The event arrives in the host's own coordinates, so the rows
+         * on screen are walked directly: no screen offsets, no insets, nothing to get wrong.
+         */
+        private static int rowUnder(View host, MotionEvent event) {
+            if (!(host instanceof android.widget.AbsListView)) {
+                return -1;
             }
+            android.widget.AbsListView view = (android.widget.AbsListView) host;
+            float y = event.getY();
+            float x = event.getX();
+            for (int i = 0; i < view.getChildCount(); i++) {
+                View child = view.getChildAt(i);
+                if (child == null) {
+                    continue;
+                }
+                if (y >= child.getTop() && y <= child.getBottom()
+                        && x >= child.getLeft() && x <= child.getRight()) {
+                    int position = view.getFirstVisiblePosition() + i;
+                    Diag.note("hold resolved to row " + position + " of " + view.getCount()
+                            + " at y=" + (int) y);
+                    return position;
+                }
+            }
+            Diag.note("hold found no row at y=" + (int) y + " over " + view.getChildCount()
+                    + " children");
             return -1;
         }
 
@@ -97,7 +113,7 @@ final class LongPressList extends ListView {
                     downY = event.getY();
                     downAt = System.currentTimeMillis();
                     fired = false;
-                    position = pointToPosition(host, event.getRawX(), event.getRawY());
+                    position = rowUnder(host, event);
                     host.postDelayed(hold, HOLD_MS);
                     return false;
                 case MotionEvent.ACTION_MOVE:

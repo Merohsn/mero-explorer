@@ -236,7 +236,7 @@ public class SettingsActivity extends AppCompatActivity {
         content.addView(version);
 
         // The last gesture, on the screen itself: one screenshot answers the question.
-        String last = Diag.tail(1);
+        String last = Diag.lastGestureLine();
         if (last != null && last.trim().length() > 0) {
             TextView gesture = new TextView(this);
             gesture.setText((Diag.build().length() == 0 ? "" : "v" + Diag.build() + "  ")
